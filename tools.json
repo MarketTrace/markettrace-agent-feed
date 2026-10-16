@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
-  "generated_at": "2026-10-06T00:00:00Z",
+  "version": "1.10.0",
+  "generated_at": "2026-10-16T00:00:00Z",
   "tools": [
     {
       "name": "get_big_trades",
@@ -124,6 +124,13 @@
           "CoverageEntry": {
             "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
+              "basis": {
+                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "n_samples": {
                 "format": "uint64",
                 "minimum": 0,
@@ -189,6 +196,11 @@
               {
                 "const": "stale",
                 "description": "The live source timestamp exceeds the freshness bound.",
+                "type": "string"
+              },
+              {
+                "const": "hourly_rebuild",
+                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
@@ -1071,6 +1083,13 @@
           "CoverageEntry": {
             "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
+              "basis": {
+                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "n_samples": {
                 "format": "uint64",
                 "minimum": 0,
@@ -1136,6 +1155,11 @@
               {
                 "const": "stale",
                 "description": "The live source timestamp exceeds the freshness bound.",
+                "type": "string"
+              },
+              {
+                "const": "hourly_rebuild",
+                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
@@ -1408,6 +1432,13 @@
           "CoverageEntry": {
             "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
+              "basis": {
+                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "n_samples": {
                 "format": "uint64",
                 "minimum": 0,
@@ -1473,6 +1504,11 @@
               {
                 "const": "stale",
                 "description": "The live source timestamp exceeds the freshness bound.",
+                "type": "string"
+              },
+              {
+                "const": "hourly_rebuild",
+                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
@@ -2283,6 +2319,13 @@
           "CoverageEntry": {
             "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
+              "basis": {
+                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "n_samples": {
                 "format": "uint64",
                 "minimum": 0,
@@ -2348,6 +2391,11 @@
               {
                 "const": "stale",
                 "description": "The live source timestamp exceeds the freshness bound.",
+                "type": "string"
+              },
+              {
+                "const": "hourly_rebuild",
+                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
@@ -2775,6 +2823,13 @@
           "CoverageEntry": {
             "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
+              "basis": {
+                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "n_samples": {
                 "format": "uint64",
                 "minimum": 0,
@@ -2840,6 +2895,11 @@
               {
                 "const": "stale",
                 "description": "The live source timestamp exceeds the freshness bound.",
+                "type": "string"
+              },
+              {
+                "const": "hourly_rebuild",
+                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
