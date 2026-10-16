@@ -35,6 +35,10 @@ interpretation is yours.
    `get_stacked_imbalances` lists stacked diagonal buy/sell imbalance runs per
    candle (1m…1h, ratio 2/3/4; the same rule as the MarketTrace footprint chart).
 
+Unsure which tool answers a question? Call `help`: it returns every tool with a
+working example call, the limits, and where open interest, CVD and the funding
+rate live (they are fields of the tools above, not tools of their own).
+
 ## Scales (read them literally)
 
 - `*_pct` / percentile fields → **0–100**.

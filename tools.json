@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "generated_at": "2026-10-16T00:00:00Z",
   "tools": [
     {
@@ -2567,7 +2567,7 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "fields": {
-            "description": "Dotted numeric paths of the market state, 1..=16 per request — e.g.\n`funding.percentile`, `oi.usd`, `obi.skew`, `cvd.delta_usd`,\n`basis_bps`, `price.last`, `depth.bid_usd.10bps`,\n`venues.binance.oi_usd`. Typos get an error naming the offender.",
+            "description": "Dotted numeric paths of the market state, 1..=16 per request — e.g.\n`funding.percentile`, `oi.usd`, `obi.skew`, `cvd.delta_usd`,\n`basis_bps`, `price.last`, `depth.bid_usd.10bps`,\n`venues.binance.oi_usd`. Typos get an error naming the offender.\nAn array is canonical; one comma-separated string is also accepted.",
             "items": {
               "type": "string"
             },
@@ -3161,6 +3161,166 @@
       },
       "annotations": {
         "title": "Volume profile levels (cross-exchange)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "help",
+      "description": "Guide to this server: every tool grouped by the question it answers, with a working example call for each, the supported symbols, how to read the scales, request limits, and where to find data that is not a tool of its own here (open interest, CVD, funding rate). Call it whenever you are unsure which tool to use. Takes no arguments. Read-only.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "outputSchema": {
+        "$defs": {
+          "HelpGroup": {
+            "properties": {
+              "question": {
+                "description": "The question these tools answer.",
+                "type": "string"
+              },
+              "tools": {
+                "items": {
+                  "$ref": "#/$defs/HelpTool"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "question",
+              "tools"
+            ],
+            "type": "object"
+          },
+          "HelpSymbols": {
+            "properties": {
+              "accepted_forms": {
+                "type": "string"
+              },
+              "supported": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "supported",
+              "accepted_forms"
+            ],
+            "type": "object"
+          },
+          "HelpTool": {
+            "properties": {
+              "example": {
+                "description": "Arguments that make a valid call, as-is."
+              },
+              "name": {
+                "type": "string"
+              },
+              "use_for": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "use_for",
+              "example"
+            ],
+            "type": "object"
+          },
+          "NotAvailable": {
+            "properties": {
+              "asked_for": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "use_instead": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "asked_for",
+              "use_instead"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "aliases": {
+            "description": "Names that also return this guide.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "description": "Every tool, grouped by the question it answers, with a working example.",
+            "items": {
+              "$ref": "#/$defs/HelpGroup"
+            },
+            "type": "array"
+          },
+          "limits": {
+            "description": "Bounds that turn a request into an error rather than a clamp.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "not_available": {
+            "description": "Names agents have looked for that are not tools here, and where the data is.",
+            "items": {
+              "$ref": "#/$defs/NotAvailable"
+            },
+            "type": "array"
+          },
+          "purpose": {
+            "description": "One line on what this server is and is not.",
+            "type": "string"
+          },
+          "scales": {
+            "description": "How to read the numbers.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "server": {
+            "description": "Server id and version answering you.",
+            "type": "string"
+          },
+          "start_here": {
+            "description": "The tool to call first when you do not know which one you need.",
+            "type": "string"
+          },
+          "symbols": {
+            "$ref": "#/$defs/HelpSymbols"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "server",
+          "version",
+          "purpose",
+          "start_here",
+          "groups",
+          "symbols",
+          "scales",
+          "limits",
+          "not_available",
+          "aliases"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Help (tool guide)",
         "readOnlyHint": true,
         "openWorldHint": false
       }
