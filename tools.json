@@ -1,6 +1,6 @@
 {
-  "version": "1.11.0",
-  "generated_at": "2026-10-16T00:00:00Z",
+  "version": "1.15.0",
+  "generated_at": "2026-12-04T00:00:00Z",
   "tools": [
     {
       "name": "get_big_trades",
@@ -292,8 +292,56 @@
     },
     {
       "name": "get_conditional_outcomes",
-      "description": "Measured HISTORY of forward returns after a stated condition — the base rate from this feed's own data, replacing folklore like \"high funding = squeeze\". Answers: \"What happened historically after funding above the 90th percentile?\", \"When OBI stayed bid-heavy while funding was positive, what did the next 24h look like?\". Condition fields AND together (state at least one). Funding (multi-year series): funding_pct_gte/lte (AS-OF percentile 0..100 — the rank the live endpoint showed at that moment, no look-ahead), streak_h_gte (hours funding kept its sign), funding_sign (positive|negative). Archive (v2, 15-min state archive — YOUNG series, growing daily): archive_feature ∈ obi_skew (−1..+1) | oi_chg_1h_pct (%) | taker_buy_ratio (0..1) | basis_bps, with archive_gte/lte (raw value, no sample floor) and archive_pct_gte/lte (as-of percentile). An archive condition shrinks the match window to the INTERSECTION of the series' spans — the response window and coverage.archive.{window_days,n_samples} disclose exactly how thin the evidence is; weight accordingly. horizons: [\"4h\",\"24h\",\"72h\"] default, each 1h..168h. Per horizon: n_matches (raw), n_effective (overlap-collapsed — overlapping forward windows are NOT independent samples; all stats use the collapsed set), median/p10/p90 forward return in PERCENT, hit_rate_up (RATIO 0..1), max_dd_median_pct (median worst drawdown before the horizon resolves, ≤0). verdict=history_silent means the condition matched too rarely to measure (n_effective<12 on every horizon): a first-class answer — you are trading on belief, size accordingly; stats are null, never noise. warnings flag overlap collapse, 14-day clustering and silenced horizons. matches_sample = up to 50 audit timestamps. current = where the LAST hour of the same series sits on the condition axes (funding_pct as-of percentile, null below the floor; streak_h; sign) — read the band it falls in, then ask about that band; null only when there is no funding series. Percentile-form conditions exist only once the ranked series has coverage.warmup_samples (12) points — a STRUCTURAL floor (a rank among 2 points is degenerate), not a maturity gate; nothing time-based is withheld. Prices: Binance 1h closes (coverage.price_src). REPORTS HISTORY, NOT PREDICTIONS — past conditional distributions do not imply future returns. Read-only.",
+      "description": "Measured HISTORY of forward returns after a stated condition — the base rate from this feed's own data, replacing folklore like \"high funding = squeeze\". Answers: \"What happened historically after funding above the 90th percentile?\", \"When OBI stayed bid-heavy while funding was positive, what did the next 24h look like?\". Condition fields AND together (state at least one). Funding (multi-year series): funding_pct_gte/lte (AS-OF percentile 0..100 — the rank the live endpoint showed at that moment, no look-ahead), streak_h_gte (hours funding kept its sign), funding_sign (positive|negative). Archive (v2, 15-min state archive — YOUNG series, growing daily): archive_feature ∈ obi_skew (−1..+1) | oi_chg_1h_pct (%) | taker_buy_ratio (0..1) | basis_bps, with archive_gte/lte (raw value, no sample floor) and archive_pct_gte/lte (as-of percentile). An archive condition shrinks the match window to the INTERSECTION of the series' spans — the response window and coverage.archive.{window_days,n_samples} disclose exactly how thin the evidence is; weight accordingly. Pro — conditions: 2 to 3 conditions that must ALL hold on the same hour, each {feature, gte?, lte?, pct_gte?, pct_lte?} with at least one bound; feature ∈ funding (pct_gte/pct_lte only) | obi_skew | oi_chg_1h_pct | taker_buy_ratio | basis_bps, each feature once. It replaces the single-condition fields above (send one form or the other); a Free account gets an upgrade message and the free fields keep working. The match window is the INTERSECTION of every condition's series: window names it, coverage.series gives each series' source, span and sample count, condition echoes the items, and current_conditions gives where the last shared hour sits on each condition axis (value, as-of percentile; current is null then). horizons: [\"4h\",\"24h\",\"72h\"] default, each 1h..168h. Per horizon: n_matches (raw), n_effective (overlap-collapsed — overlapping forward windows are NOT independent samples; all stats use the collapsed set), median/p10/p90 forward return in PERCENT, hit_rate_up (RATIO 0..1), max_dd_median_pct (median worst drawdown before the horizon resolves, ≤0). verdict=history_silent means the condition matched too rarely to measure (n_effective<12 on every horizon): a first-class answer — you are trading on belief, size accordingly; stats are null, never noise. warnings flag overlap collapse, 14-day clustering and silenced horizons. matches_sample = up to 50 audit timestamps. current = where the LAST hour of the same series sits on the condition axes (funding_pct as-of percentile, null below the floor; streak_h; sign) — read the band it falls in, then ask about that band; null only when there is no funding series. Percentile-form conditions exist only once the ranked series has coverage.warmup_samples (12) points — a STRUCTURAL floor (a rank among 2 points is degenerate), not a maturity gate; nothing time-based is withheld. Prices: Binance 1h closes (coverage.price_src). REPORTS HISTORY, NOT PREDICTIONS — past conditional distributions do not imply future returns. Read-only.",
       "inputSchema": {
+        "$defs": {
+          "OutcomesConditionItem": {
+            "additionalProperties": false,
+            "description": "One condition of a `conditions` request. `feature` is `funding` (as-of\npercentile bounds only) or one of the archive features (`obi_skew`,\n`oi_chg_1h_pct`, `taker_buy_ratio`, `basis_bps`); at least one bound is set.\nBounds AND together, inclusive. `gte`/`lte` bound the feature's RAW value\n(no sample floor), `pct_gte`/`pct_lte` its AS-OF percentile 0..100 (the\nrank exists only once the series has `warmup_samples` points).",
+            "properties": {
+              "feature": {
+                "description": "`funding`, `obi_skew`, `oi_chg_1h_pct`, `taker_buy_ratio` or `basis_bps`.",
+                "type": "string"
+              },
+              "gte": {
+                "description": "Raw value ≥ this (archive features only).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "lte": {
+                "description": "Raw value ≤ this (archive features only).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "pct_gte": {
+                "description": "As-of percentile ≥ this (0..=100).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "pct_lte": {
+                "description": "As-of percentile ≤ this (0..=100).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "feature"
+            ],
+            "type": "object"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "archive_feature": {
@@ -332,6 +380,16 @@
             "format": "double",
             "type": [
               "number",
+              "null"
+            ]
+          },
+          "conditions": {
+            "description": "Pro: 2 to 3 conditions that must ALL hold on the same hour, each\n`{feature, gte?, lte?, pct_gte?, pct_lte?}` with at least one bound.\n`feature` is `funding` (pct_gte / pct_lte only: the as-of percentile\n0..=100) or an archive feature `obi_skew`, `oi_chg_1h_pct`,\n`taker_buy_ratio`, `basis_bps` (gte / lte on the raw value, pct_gte /\npct_lte on the as-of percentile). Each feature once. Replaces the\nsingle-condition parameters above: send one form or the other. The\nmatch window is the INTERSECTION of the series' spans.",
+            "items": {
+              "$ref": "#/$defs/OutcomesConditionItem"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -490,6 +548,34 @@
             ],
             "type": "object"
           },
+          "OutcomesAxisNow": {
+            "description": "One condition axis at the last hour of a `conditions` answer.",
+            "properties": {
+              "feature": {
+                "type": "string"
+              },
+              "pct": {
+                "description": "As-of percentile of that hour, 2 dp; `null` while the series is below\n`coverage.warmup_samples`.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "value": {
+                "description": "The raw value (4 dp); `null` for `funding` (its rate is not a condition).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "feature"
+            ],
+            "type": "object"
+          },
           "OutcomesCondition": {
             "description": "The condition being tested, echoed back as parsed. Any subset of fields may\nbe set (they AND together); at least one must be. Percentiles refer to the\nAS-OF percentile: the rank the live endpoint would have reported at that\nmoment, computed only from data ≤ t (no look-ahead).",
             "properties": {
@@ -532,6 +618,16 @@
                   "null"
                 ]
               },
+              "conditions": {
+                "description": "Pro: 2–3 conditions combined with AND (`conditions` request parameter),\neach on its own series. Echoed as parsed; absent (not `null`) on every\nsingle-condition answer, which is why those answers are unchanged.",
+                "items": {
+                  "$ref": "#/$defs/OutcomesConditionItem"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
               "funding_pct_gte": {
                 "description": "Match hours where the as-of funding percentile ≥ this (0..100).",
                 "format": "double",
@@ -570,6 +666,52 @@
             },
             "type": "object"
           },
+          "OutcomesConditionItem": {
+            "additionalProperties": false,
+            "description": "One condition of a `conditions` request. `feature` is `funding` (as-of\npercentile bounds only) or one of the archive features (`obi_skew`,\n`oi_chg_1h_pct`, `taker_buy_ratio`, `basis_bps`); at least one bound is set.\nBounds AND together, inclusive. `gte`/`lte` bound the feature's RAW value\n(no sample floor), `pct_gte`/`pct_lte` its AS-OF percentile 0..100 (the\nrank exists only once the series has `warmup_samples` points).",
+            "properties": {
+              "feature": {
+                "description": "`funding`, `obi_skew`, `oi_chg_1h_pct`, `taker_buy_ratio` or `basis_bps`.",
+                "type": "string"
+              },
+              "gte": {
+                "description": "Raw value ≥ this (archive features only).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "lte": {
+                "description": "Raw value ≤ this (archive features only).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "pct_gte": {
+                "description": "As-of percentile ≥ this (0..=100).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "pct_lte": {
+                "description": "As-of percentile ≤ this (0..=100).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "feature"
+            ],
+            "type": "object"
+          },
           "OutcomesCoverage": {
             "description": "What fed the answer — features used, price source, structural floors.",
             "properties": {
@@ -597,6 +739,16 @@
               "price_src": {
                 "description": "Price series used for forward returns (single-venue by design — no\nconsolidated/venue stitching inside one backtest series).",
                 "type": "string"
+              },
+              "series": {
+                "description": "`conditions` answers only (absent otherwise): every condition's series\nand span, in request order.",
+                "items": {
+                  "$ref": "#/$defs/OutcomesSeriesCoverage"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               },
               "warmup_samples": {
                 "description": "STRUCTURAL floor: an as-of percentile exists only once its series has\nthis many samples (a rank among 2 points is degenerate, not immature).\nRaw thresholds have no floor. This is mechanics, not a maturity gate.",
@@ -646,6 +798,27 @@
             ],
             "type": "object"
           },
+          "OutcomesCurrentConditions": {
+            "description": "Where the LAST hour that every condition's series has sits on each condition\naxis (`conditions` answers) — the band \"now\" falls in, without re-deriving\nthe ranking client-side.",
+            "properties": {
+              "at": {
+                "description": "That hour, RFC3339 UTC.",
+                "type": "string"
+              },
+              "axes": {
+                "description": "One entry per condition, in request order.",
+                "items": {
+                  "$ref": "#/$defs/OutcomesAxisNow"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "at",
+              "axes"
+            ],
+            "type": "object"
+          },
           "OutcomesFundingCoverage": {
             "description": "Funding-series provenance for the answer.",
             "properties": {
@@ -671,6 +844,48 @@
             },
             "required": [
               "venues",
+              "window_days",
+              "n_samples"
+            ],
+            "type": "object"
+          },
+          "OutcomesSeriesCoverage": {
+            "description": "One condition's series in a `conditions` answer: where it comes from and\nthe span it covers. The match window is the INTERSECTION of these spans.",
+            "properties": {
+              "feature": {
+                "description": "The condition's feature name.",
+                "type": "string"
+              },
+              "from": {
+                "description": "First stamp of the series, UTC `YYYY-MM-DD` (empty when it has no data).",
+                "type": "string"
+              },
+              "n_samples": {
+                "description": "Samples in the series (funding: 8h stamps; archive: 15-min rows).",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "src": {
+                "description": "`funding_cross_venue` (the multi-venue funding series) or `state_history`.",
+                "type": "string"
+              },
+              "to": {
+                "description": "Last stamp of the series, UTC `YYYY-MM-DD` (empty when it has no data).",
+                "type": "string"
+              },
+              "window_days": {
+                "description": "Span in days.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "feature",
+              "src",
+              "from",
+              "to",
               "window_days",
               "n_samples"
             ],
@@ -727,6 +942,17 @@
             ],
             "description": "The last hour of the matched series on the condition axes; `null` only\nwhen there is no funding series at all."
           },
+          "current_conditions": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OutcomesCurrentConditions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`conditions` answers only (absent otherwise): the last hour on every\ncondition axis. `current` is `null` in such an answer."
+          },
           "horizons": {
             "additionalProperties": {
               "$ref": "#/$defs/HorizonOutcome"
@@ -773,6 +999,395 @@
       },
       "annotations": {
         "title": "Conditional outcomes (measured history)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_cvd",
+      "description": "Cumulative volume delta (CVD) for a perpetual-futures symbol, from the consolidated trade tape of Binance, Bybit, OKX and Hyperliquid: per-candle delta (taker-buy minus taker-sell volume), its running sum, and the current CVD reading of get_market_state. Answers: \"What's BTC CVD today?\", \"Were takers net buying ETH over the last 24h?\", \"Did CVD diverge from price this week?\". CVD is relative to the window: it starts at 0 at anchor_ms, the open of the first returned candle, so compare its slope, not its level, across calls. Intervals 5m, 15m, 1h, 4h, 1d (default 1h). Window: limit 1..=200 candles back from now (default 100), OR from (RFC3339, YYYY-MM-DD or epoch ms, rounded down to its candle) for every candle from there to now, e.g. from=<today's date> for today's CVD; not both. At most 200 candles, and the window must fit in the 31-day tape (ZEC and ENA: 14 days); beyond is an error, not a clamp. delta and cvd are in BASE units (BTC, ETH, ...), the same numbers as get_ohlcv delta; c = candle close, USD; *_usd_approx multiply each candle's delta by its close. taker_buy_ratio is 0..1. now = get_market_state's cvd block, a rolling window named in now.window. The newest candle may still be forming (partial_last=true) and is included in cvd. Descriptive: CVD states who was aggressive, not what price will do. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from": {
+            "description": "Window start instead of `limit`: RFC3339, `YYYY-MM-DD` (UTC midnight) or\nepoch ms, rounded down to the start of its candle; the tool returns every\ncandle from there to now (at most 200).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interval": {
+            "description": "Candle interval: 5m, 15m, 1h, 4h or 1d (default 1h).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "Number of candles, newest last: 1..=200 (default 100). Give `limit` or\n`from`, not both.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$defs": {
+          "CoverageEntry": {
+            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
+            "properties": {
+              "basis": {
+                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "n_samples": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "partial": {
+                "type": "boolean"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/CoverageReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "venues": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "window_days": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "partial"
+            ],
+            "type": "object"
+          },
+          "CoverageReason": {
+            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
+            "oneOf": [
+              {
+                "const": "accruing",
+                "description": "Compute exists (or will) but the trailing window is still filling.",
+                "type": "string"
+              },
+              {
+                "const": "unavailable",
+                "description": "Source or compute not deployed yet.",
+                "type": "string"
+              },
+              {
+                "const": "degraded",
+                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
+                "type": "string"
+              },
+              {
+                "const": "stale",
+                "description": "The live source timestamp exceeds the freshness bound.",
+                "type": "string"
+              },
+              {
+                "const": "hourly_rebuild",
+                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
+                "type": "string"
+              }
+            ]
+          },
+          "CvdNow": {
+            "description": "get_market_state's `cvd` block as it is (its rolling `window`, delta_usd,\ntaker_buy_ratio, price_chg_pct) plus its coverage entry.",
+            "properties": {
+              "coverage": {
+                "$ref": "#/$defs/CoverageEntry"
+              },
+              "delta_usd": {
+                "description": "Signed taker notional over the window, USD: POSITIVE = net taker\nBUYING (buy − sell).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "price_chg_pct": {
+                "description": "Price change over the same window, PERCENT (−0.8 = fell 0.8 %).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "taker_buy_ratio": {
+                "description": "buy / (buy + sell), RATIO 0..1 (0.5 = balanced flow).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "window": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "window",
+              "coverage"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "anchor_ms": {
+            "description": "Open of the first candle, epoch ms: `cvd` is 0 just before it.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "c": {
+            "description": "Candle close, USD.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "Candles returned (fewer than asked at the tape's edge: ZEC and ENA keep 14 days).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cvd": {
+            "description": "Running sum of `delta` from the anchor, BASE units.",
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "cvd_usd_approx": {
+            "description": "Running sum of `delta_usd_approx`, whole USD.",
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "delta": {
+            "description": "Taker-buy minus taker-sell volume per candle, BASE units (= get_ohlcv delta).",
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "delta_usd_approx": {
+            "description": "delta × c per candle, whole USD.",
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "interval": {
+            "description": "The interval actually used.",
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/$defs/CvdNow",
+            "description": "get_market_state's current CVD reading (a rolling window, see `now.window`)."
+          },
+          "partial_last": {
+            "description": "The newest candle is still forming (it is included in `cvd`).",
+            "type": "boolean"
+          },
+          "symbol": {
+            "description": "Uppercase symbol, e.g. `BTC`.",
+            "type": "string"
+          },
+          "t": {
+            "description": "Candle open, epoch ms.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "taker_buy_ratio": {
+            "description": "(v + delta) / (2 v), 0..1; null when the candle has no volume.",
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "symbol",
+          "interval",
+          "count",
+          "now",
+          "t",
+          "c",
+          "delta",
+          "cvd",
+          "delta_usd_approx",
+          "cvd_usd_approx",
+          "taker_buy_ratio",
+          "partial_last"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Cumulative volume delta (cross-exchange)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_export_link",
+      "description": "Pro. A link to a CSV file of MarketTrace's own history, to load into a spreadsheet, notebook or database when the answer is too long for a reply. Returns {url, expires_at, rows, bytes, columns}: download the url within 15 minutes (no login needed) and keep the file; every call makes a new file, 20 per account per UTC day. dataset: state_15m = the 15-minute market-state archive (from 2026-07-03), fields = dotted numeric paths of get_market_state (default every numeric field; for XRP and DOGE price.last is empty before 2026-08-19 19:15 UTC, where the archive had rounded it); ohlcv = consolidated candles from the trade tape with taker delta, interval 5m, 15m, 1h (default), 4h or 1d, closed candles only, 31 days of tape (ZEC and ENA 14); liquidations = every liquidation event on Binance, Bybit and OKX, at most 31 days per file. from, and to (default now, excluded): RFC3339, YYYY-MM-DD or epoch ms. The file is UTF-8 CSV with a header row; ts_ms and ts_utc come first, an empty cell means no value, numbers carry no formatting. A file over 50 MB is refused, never cut: ask for a shorter window or fewer fields. Only MarketTrace's own archives are exported, never an exchange's long series. For a short answer in the reply use get_state_history, get_ohlcv or get_liquidations_history. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "dataset": {
+            "description": "`state_15m` (the 15-minute market-state archive), `ohlcv` (candles from the trade\ntape) or `liquidations` (liquidation events).",
+            "type": "string"
+          },
+          "fields": {
+            "default": null,
+            "description": "`state_15m` only: dotted numeric paths of the market state, e.g. `oi.usd`,\n`funding.percentile`, `depth.bid_usd.10bps`. Default: every numeric field. An array\nis canonical; one comma-separated string is also accepted.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "File start: RFC3339 (`2026-11-01T00:00:00Z`), `YYYY-MM-DD` (UTC midnight) or epoch ms.",
+            "type": "string"
+          },
+          "interval": {
+            "description": "`ohlcv` only: `5m`, `15m`, `1h` (default), `4h` or `1d`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "type": "string"
+          },
+          "to": {
+            "description": "File end, same formats, excluded. Default: now. `ohlcv` and `liquidations` take at\nmost 31 days per file; `state_15m` any span of the archive.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "symbol",
+          "dataset",
+          "from"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bytes": {
+            "description": "Size of the file in bytes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "columns": {
+            "description": "The header row: `ts_ms`, `ts_utc`, then one column per field.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "expires_at": {
+            "description": "When the link stops working, RFC3339 UTC.",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Data rows in the file (the header is not counted).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "url": {
+            "description": "Where to download the CSV. No login needed; works for 15 minutes.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at",
+          "rows",
+          "bytes",
+          "columns"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "CSV export link",
         "readOnlyHint": true,
         "openWorldHint": false
       }
@@ -1236,6 +1851,464 @@
       }
     },
     {
+      "name": "get_liquidation_map",
+      "description": "Liquidation map for one symbol: the price levels near the price where the liquidation model estimates the most leveraged positions would be liquidated, with what really was liquidated at each level during the window. Answers: \"Where are the big liquidation levels on BTC?\", \"Were longs or shorts liquidated more this week?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. window: 24h (default), 7d or 30d; 24h is free; 7d and 30d need Pro. Returns the price, total liquidated and long_share for the window, the largest single liquidation and the largest one-minute burst, the largest expected cluster within ±5 % (cluster) and the five largest expected levels each side within ±10 % (above, below), each with level, distance (fraction of the price, negative below), side, expected_usd and realized_usd, plus coverage (where the tape starts, Hyperliquid's share of open interest, the window end). Expected levels are an estimate of the liqmap_model_v2 model from Binance, Bybit and OKX open interest, spread over leverage from 5x to 125x (most of it under 25x); realized_usd is what was actually liquidated at the level in the window (Binance, Bybit, OKX liquidation tape). For liquidations over time use get_liquidations_history; for the last hour get_liquidations_recent. Descriptive: expected levels are a model estimate, not a forecast. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "symbol": {
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "type": "string"
+          },
+          "window": {
+            "description": "`24h` (default, free), `7d` or `30d` (both need Pro).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$defs": {
+          "LiqMapBurst": {
+            "description": "The largest one-minute burst of liquidations against the order book.",
+            "properties": {
+              "book_usd": {
+                "description": "The book depth it met, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "n": {
+                "description": "Liquidations in that minute.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ratio": {
+                "description": "usd / book_usd, 4 dp.",
+                "format": "double",
+                "type": "number"
+              },
+              "side": {
+                "type": "string"
+              },
+              "ts_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "usd": {
+                "description": "Liquidated in that minute, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "ts_ms",
+              "side",
+              "usd",
+              "n",
+              "book_usd",
+              "ratio"
+            ],
+            "type": "object"
+          },
+          "LiqMapCoverage": {
+            "properties": {
+              "hl_oi_share": {
+                "description": "Hyperliquid's share of open interest, 4 dp: the model reads Binance, Bybit and OKX OI.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "tape_from_ms": {
+                "description": "Where the liquidation tape behind `realized_usd` starts, epoch ms; null = before the window.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "updated_ms": {
+                "description": "The window's end, epoch ms.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "updated_ms"
+            ],
+            "type": "object"
+          },
+          "LiqMapEvent": {
+            "description": "The largest single liquidation of the window.",
+            "properties": {
+              "price": {
+                "format": "double",
+                "type": "number"
+              },
+              "side": {
+                "description": "`long` or `short`: whose position was liquidated.",
+                "type": "string"
+              },
+              "ts_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "usd": {
+                "description": "Whole USD (base quantity × the venue's reference price).",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "venue": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "usd",
+              "side",
+              "venue",
+              "price",
+              "ts_ms"
+            ],
+            "type": "object"
+          },
+          "LiqMapLevel": {
+            "description": "One expected liquidation level of `get_liquidation_map`.",
+            "properties": {
+              "distance": {
+                "description": "(level − price) / price, 4 dp: negative below the price.",
+                "format": "double",
+                "type": "number"
+              },
+              "expected_usd": {
+                "description": "What the model (liqmap_model_v2) still expects to liquidate there, whole USD. An estimate.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "level": {
+                "description": "The level's price bucket, USD.",
+                "format": "double",
+                "type": "number"
+              },
+              "realized_usd": {
+                "description": "What really was liquidated at this level during the window, whole USD; null = nothing.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "side": {
+                "description": "Whose positions the model puts there: `long` (below the price) or `short` (above).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "distance",
+              "side",
+              "expected_usd"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "above": {
+            "description": "The five largest expected levels above the price within +10 %, highest first.",
+            "items": {
+              "$ref": "#/$defs/LiqMapLevel"
+            },
+            "type": "array"
+          },
+          "below": {
+            "description": "The five largest expected levels below the price within −10 %, highest first.",
+            "items": {
+              "$ref": "#/$defs/LiqMapLevel"
+            },
+            "type": "array"
+          },
+          "bucket": {
+            "description": "Price bucket of the levels, USD.",
+            "format": "double",
+            "type": "number"
+          },
+          "cluster": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LiqMapLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The largest expected level within ±5 % of the price."
+          },
+          "coverage": {
+            "$ref": "#/$defs/LiqMapCoverage"
+          },
+          "largest_burst": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LiqMapBurst"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "largest_event": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LiqMapEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "long_share": {
+            "description": "Share of it that was LONGS, 0..1, 4 dp; null when nothing was liquidated.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "The last price, USD.",
+            "format": "double",
+            "type": "number"
+          },
+          "step_ms": {
+            "description": "The model's time step, ms.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "symbol": {
+            "description": "Uppercase symbol, e.g. `BTC`.",
+            "type": "string"
+          },
+          "total_usd": {
+            "description": "Liquidated in the window, whole USD.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "window": {
+            "description": "`24h`, `7d` or `30d`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "window",
+          "price",
+          "bucket",
+          "step_ms",
+          "total_usd",
+          "above",
+          "below",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Liquidation map (levels)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_liquidations_history",
+      "description": "Pro. Liquidation history for one symbol in time buckets: long and short liquidated USD and counts per bucket across Binance, Bybit and OKX (Hyperliquid has no liquidation feed here). Answers: \"How much was liquidated on ETH each hour last week?\", \"When were BTC shorts squeezed in October?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. Any window up to 31 days inside the archive (it starts in September 2026 and keeps 365 days): from, optional to (default now); a wider window is an error, never cut. bucket: 5m, 15m, 1h, 4h or 1d, at most 1000 buckets per call (31 days by 1h = 744); more is an error naming a bucket that fits. Optional exchanges (binance, bybit, okx) and min_usd (smallest single liquidation counted). Returns t0_ms (start of the first bucket, epoch ms) and parallel arrays i (bucket index: bucket k starts at t0_ms + i[k] × bucket), long_usd, short_usd (whole USD; long = long positions liquidated), long_n, short_n holding only the buckets with liquidations, plus coverage (where the archive starts for the symbol, the window, how much of it the archive covers, the venues). USD values are base quantity times each venue's reference price; Bybit and OKX publish bankruptcy prices, so theirs are estimates. For the latest hour use get_liquidations_recent; for liquidation levels get_liquidation_map. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bucket": {
+            "description": "Bucket size: `5m`, `15m`, `1h`, `4h` or `1d`. At most 1000 buckets per call.",
+            "type": "string"
+          },
+          "exchanges": {
+            "description": "Venues counted: any of `binance`, `bybit`, `okx` (default all three;\nHyperliquid has no liquidation feed).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "Window start: RFC3339 (`2026-10-01T00:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight) or epoch milliseconds.",
+            "type": "string"
+          },
+          "min_usd": {
+            "description": "Smallest single liquidation that counts, USD, >= 0 (default 0 = all).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "type": "string"
+          },
+          "to": {
+            "description": "Window end (exclusive), same formats. Default: now. At most 31 days\nafter `from` — longer is an error, not a cut.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "symbol",
+          "from",
+          "bucket"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$defs": {
+          "LiqHistoryCoverage": {
+            "properties": {
+              "archive_start_ms": {
+                "description": "00:00 UTC of the first archived day for this symbol, epoch ms; null = nothing archived.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "covered_from_ms": {
+                "description": "Where the archive really covers it: max(from_ms, archive_start_ms).",
+                "format": "int64",
+                "type": "integer"
+              },
+              "exchanges": {
+                "description": "Venues counted.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "from_ms": {
+                "description": "The window asked for, epoch ms.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "partial": {
+                "description": "True when the window starts before the archive does.",
+                "type": "boolean"
+              },
+              "to_ms": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "from_ms",
+              "to_ms",
+              "covered_from_ms",
+              "partial",
+              "exchanges"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "bucket": {
+            "description": "`5m`, `15m`, `1h`, `4h` or `1d`.",
+            "type": "string"
+          },
+          "coverage": {
+            "$ref": "#/$defs/LiqHistoryCoverage"
+          },
+          "i": {
+            "description": "Bucket index from `t0_ms`: bucket k starts at t0_ms + i[k] × the bucket length.\nIndices instead of timestamps keep 31 days by 1h inside 40 KB on the wire.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "long_n": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "long_usd": {
+            "description": "LONG positions liquidated, whole USD.",
+            "items": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "short_n": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "short_usd": {
+            "description": "SHORT positions liquidated, whole USD.",
+            "items": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "symbol": {
+            "description": "Uppercase symbol, e.g. `BTC`.",
+            "type": "string"
+          },
+          "t0_ms": {
+            "description": "Start of the window's first bucket, epoch ms (on the epoch grid of `bucket`).",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symbol",
+          "bucket",
+          "t0_ms",
+          "i",
+          "long_usd",
+          "short_usd",
+          "long_n",
+          "short_n",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Liquidation history (buckets)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "get_liquidations_recent",
       "description": "Recent cross-exchange liquidation notional estimates for a symbol. Answers: \"How much got liquidated on ETH in the last hour?\", \"Mostly longs or shorts?\". Covers Binance, Bybit, OKX (not Hyperliquid). USD values are base quantity multiplied by each venue's source reference price; Bybit/OKX expose bankruptcy price, so these are estimates rather than execution notionals. Returns whole-dollar estimates, long_ratio (0..1 share of LONGS liquidated), notional_semantics, and event count for the window (window_s, default 3600, max 86400). Read-only.",
       "inputSchema": {
@@ -1329,7 +2402,7 @@
     },
     {
       "name": "get_market_state",
-      "description": "Single normalized perpetual-futures microstructure snapshot for one crypto symbol, aggregated across Binance, Bybit, OKX and Hyperliquid. Answers: \"What's the market state for BTC?\", \"Is ETH positioning stretched?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. Returns funding+2y-percentile, OI, volume, CVD aggression, order-book imbalance, recent liquidation pressure, basis, and key drivers. Scales: *_ratio fields are 0..1, percentiles are 0-100, rel.* are multipliers of the trailing median (1.4 = 140%), obi.skew is -1..+1 (positive = bid-heavy), cvd.delta_usd positive = net taker buying, basis_bps positive = perp above spot index. Every metric carries a coverage entry (venues, window depth, partial reason) — weight confidence by it. Read-only, ~30s fresh. Use first for market context; for the historical base rate of a condition you observe here (e.g. funding percentile ≥ 90), follow with get_conditional_outcomes. For volume-profile levels (POC, value area, naked POCs) use get_volume_profile; for large aggressive orders use get_big_trades. For absorbed or pulled order-book walls use get_footprint_events. For stacked buy or sell imbalances in the footprint use get_stacked_imbalances.",
+      "description": "Single normalized perpetual-futures microstructure snapshot for one crypto symbol (funding, open interest (OI), volume, cumulative volume delta (CVD), order-book imbalance, liquidations, basis), aggregated across Binance, Bybit, OKX and Hyperliquid. Answers: \"What's the market state for BTC?\", \"Is ETH positioning stretched?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. Returns funding+2y-percentile, OI, volume, CVD aggression, order-book imbalance, recent liquidation pressure, basis, and key drivers. Scales: *_ratio fields are 0..1, percentiles are 0-100, rel.* are multipliers of the trailing median (1.4 = 140%), obi.skew is -1..+1 (positive = bid-heavy), cvd.delta_usd positive = net taker buying, basis_bps positive = perp above spot index. Every metric carries a coverage entry (venues, window depth, partial reason) — weight confidence by it. Read-only, ~30s fresh. Use first for market context; for the historical base rate of a condition you observe here (e.g. funding percentile ≥ 90), follow with get_conditional_outcomes. Pro accounts also get history_check: that call already filled in for the funding-percentile band the live reading sits in (pass its args as they are); other accounts get no such field. For OI alone or its history use get_open_interest; for CVD over time use get_cvd. For volume-profile levels (POC, value area, naked POCs) use get_volume_profile; for large aggressive orders use get_big_trades. For absorbed or pulled order-book walls use get_footprint_events. For stacked buy or sell imbalances in the footprint use get_stacked_imbalances. For liquidation levels near the price use get_liquidation_map; for liquidations over days in time buckets use get_liquidations_history.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -1728,6 +2801,59 @@
             },
             "type": "object"
           },
+          "HistoryCheck": {
+            "description": "One follow-up call, already filled in.",
+            "properties": {
+              "args": {
+                "$ref": "#/$defs/HistoryCheckArgs",
+                "description": "Its arguments."
+              },
+              "question": {
+                "description": "The question the call answers, in words.",
+                "type": "string"
+              },
+              "tool": {
+                "description": "The tool to call: get_conditional_outcomes.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "question",
+              "tool",
+              "args"
+            ],
+            "type": "object"
+          },
+          "HistoryCheckArgs": {
+            "description": "get_conditional_outcomes arguments for one funding-percentile band. Both\nbounds are inclusive; a tail band has one bound only.",
+            "properties": {
+              "funding_pct_gte": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "funding_pct_lte": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "symbol": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "symbol"
+            ],
+            "type": "object"
+          },
           "Liq": {
             "description": "Recent liquidation notional estimates (Binance/Bybit/OKX; not\nHyperliquid). USD is base quantity × source reference price; Bybit/OKX use\nbankruptcy price, so this is not an execution-notional field.",
             "properties": {
@@ -1774,7 +2900,7 @@
             "description": "Open interest. `usd` is cross-venue notional; `rel` keys match the\n`coverage.\"oi.rel\"` entry.",
             "properties": {
               "chg_1h_pct": {
-                "description": "% change vs 1 h ago on the SAME venue set (venue-consistent).\nSign vs price sign gives the 4-quadrant read: OI↑+price↑ = new longs,\nOI↑+price↓ = new shorts, OI↓ = position closing.",
+                "description": "% change over the last hour of open interest COUNTED IN COINS, all four\nvenues (not USD: a USD change mostly repeats the price). Null when the\nhour's reading is missing or over 15 min old (`coverage.oi` says why).\nSign vs price sign gives the 4-quadrant read: OI↑+price↑ = new longs,\nOI↑+price↓ = new shorts, OI↓ = position closing.",
                 "format": "double",
                 "type": [
                   "number",
@@ -2065,6 +3191,17 @@
           "funding": {
             "$ref": "#/$defs/Funding"
           },
+          "history_check": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/HistoryCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A ready get_conditional_outcomes call for the band the live funding\npercentile sits in: pass `args` as they are. It answers what followed\nsuch readings in this feed's history; it predicts nothing. Pro only\n(feature `mcp.market_state.history_check`): the key is absent for Free\nand unknown plans, and when there is no funding percentile."
+          },
           "liq": {
             "$ref": "#/$defs/Liq"
           },
@@ -2124,7 +3261,7 @@
     },
     {
       "name": "get_ohlcv",
-      "description": "Consolidated cross-exchange OHLCV candles for a symbol (all four venues' trades merged onto one timeline). Answers: \"Show me BTC 1h candles\", \"What's the 24h range?\". Use for stop placement, position sizing (ATR), R:R and realized-volatility math — the exact-candle complement to get_market_state's approximate price block. Intervals: 5m, 15m, 1h, 4h, 1d (default 1h); limit 1..=200 candles (default 100), oldest first. The consolidated tape holds 31 days, so limit × interval must fit inside it: 1d ≤ 31, 4h ≤ 186, 1h and finer reach the full 200 — beyond that is an error, not a clamp. ZEC and ENA keep a 14-day tape that started filling when they were added, so their longer windows return fewer candles than asked — count what comes back. The NEWEST candle may be partial:true (bucket still forming) — exclude it from ATR/RV math. Fields: t = bucket open epoch ms, o/h/l/c = USD, v = traded volume in BASE units (BTC, ETH, ...), NOT USD — multiply by price for approximate notional. delta = taker-buy minus taker-sell volume inside the candle, BASE units like v (positive = net aggressive buying); the running sum of delta over the returned candles is the CVD of that window. Read-only.",
+      "description": "Consolidated cross-exchange OHLCV candles for a symbol (all four venues' trades merged onto one timeline). Answers: \"Show me BTC 1h candles\", \"What's the 24h range?\". Use for stop placement, position sizing (ATR), R:R and realized-volatility math — the exact-candle complement to get_market_state's approximate price block. Intervals: 5m, 15m, 1h, 4h, 1d (default 1h); limit 1..=200 candles (default 100), oldest first. The consolidated tape holds 31 days, so limit × interval must fit inside it: 1d ≤ 31, 4h ≤ 186, 1h and finer reach the full 200 — beyond that is an error, not a clamp. ZEC and ENA keep a 14-day tape that started filling when they were added, so their longer windows return fewer candles than asked — count what comes back. The NEWEST candle may be partial:true (bucket still forming) — exclude it from ATR/RV math. Fields: t = bucket open epoch ms, o/h/l/c = USD, v = traded volume in BASE units (BTC, ETH, ...), NOT USD — multiply by price for approximate notional. delta = taker-buy minus taker-sell volume inside the candle, BASE units like v (positive = net aggressive buying); the running sum of delta over the returned candles is the CVD of that window. get_cvd returns this running sum ready-made. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -2245,6 +3382,458 @@
       },
       "annotations": {
         "title": "OHLCV candles (cross-exchange)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_open_interest",
+      "description": "Open interest (OI) for a perpetual-futures symbol, aggregated across Binance, Bybit, OKX and Hyperliquid: the current total in USD, its 1h change counted in coins (%) and the split per venue. Pass `from` to add the OI time series from the 15-minute state archive. Answers: \"What's BTC open interest?\", \"How did ETH OI build over the last 3 days?\", \"Which venue holds the most SOL OI?\". Same numbers as get_market_state (oi.*, venues.<venue>.oi_usd) and get_state_history (oi.usd); the snapshot is ~30 s fresh. oi.rel.* are multiples of the trailing 1d/1w/1m median (1.4 = 140%). The archive is young (it starts 2026-07-03); null in a series is an honest hole, not zero. The history has get_state_history's depth: the last 31 days on Free, the whole archive on Pro. from/to accept RFC3339, YYYY-MM-DD or epoch ms; max_points 1..=1000 (default 200); by_venue adds per-venue series. History parameters without `from` are an error. OI counts open contracts, not their direction. Descriptive, read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "by_venue": {
+            "description": "`true` adds one OI series per venue to `history`. Needs `from`.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "History start: RFC3339 (`2026-11-10T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight) or epoch milliseconds. Without it the tool returns only the\ncurrent snapshot; with it, `history` from the 15-minute state archive\n(Free: no older than 31 days; Pro: back to 2026-07-03).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_points": {
+            "description": "History points after downsampling, 1..=1000 (default 200). Needs `from`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "type": "string"
+          },
+          "to": {
+            "description": "History end, same formats. Default: now. Needs `from`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$defs": {
+          "CoverageEntry": {
+            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
+            "properties": {
+              "basis": {
+                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "n_samples": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "partial": {
+                "type": "boolean"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/CoverageReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "venues": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "window_days": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "partial"
+            ],
+            "type": "object"
+          },
+          "CoverageReason": {
+            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
+            "oneOf": [
+              {
+                "const": "accruing",
+                "description": "Compute exists (or will) but the trailing window is still filling.",
+                "type": "string"
+              },
+              {
+                "const": "unavailable",
+                "description": "Source or compute not deployed yet.",
+                "type": "string"
+              },
+              {
+                "const": "degraded",
+                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
+                "type": "string"
+              },
+              {
+                "const": "stale",
+                "description": "The live source timestamp exceeds the freshness bound.",
+                "type": "string"
+              },
+              {
+                "const": "hourly_rebuild",
+                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
+                "type": "string"
+              }
+            ]
+          },
+          "HistoryCoverage": {
+            "description": "Provenance of the archive behind a history answer.",
+            "properties": {
+              "archive_from": {
+                "description": "First archived tick, RFC3339 UTC — `null` only while the archive is\ncompletely empty.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archive_to": {
+                "description": "Last archived tick, RFC3339 UTC.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "step_minutes_nominal": {
+                "description": "Writer cadence between rows, minutes (15; holes possible).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "step_minutes_nominal"
+            ],
+            "type": "object"
+          },
+          "OiCoverage": {
+            "description": "The coverage entries of get_market_state that back these numbers, copied.",
+            "properties": {
+              "oi": {
+                "$ref": "#/$defs/CoverageEntry"
+              },
+              "oi.rel": {
+                "$ref": "#/$defs/CoverageEntry"
+              },
+              "venues": {
+                "$ref": "#/$defs/CoverageEntry"
+              }
+            },
+            "required": [
+              "oi",
+              "oi.rel",
+              "venues"
+            ],
+            "type": "object"
+          },
+          "OiHistory": {
+            "description": "get_state_history's answer for `oi.usd` (and the venue paths), renamed.",
+            "properties": {
+              "coverage": {
+                "$ref": "#/$defs/HistoryCoverage"
+              },
+              "from": {
+                "description": "Bounds actually served, RFC3339 UTC.",
+                "type": "string"
+              },
+              "n_available": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "n_points": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "stride": {
+                "description": "How many 15-min archive rows each point skips.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "t": {
+                "description": "Epoch ms, ascending.",
+                "items": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "to": {
+                "type": "string"
+              },
+              "usd": {
+                "description": "Cross-venue OI, USD, aligned with `t`; null = an honest hole in the archive.",
+                "items": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "venues": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/OiVenueSeries"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only with `by_venue=true`."
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "t",
+              "usd",
+              "n_points",
+              "n_available",
+              "stride",
+              "coverage"
+            ],
+            "type": "object"
+          },
+          "OiSnapshot": {
+            "description": "get_market_state's `oi` block as it is (every field, `rel` included) plus\nthe per-venue split.",
+            "properties": {
+              "chg_1h_pct": {
+                "description": "% change over the last hour of open interest COUNTED IN COINS, all four\nvenues (not USD: a USD change mostly repeats the price). Null when the\nhour's reading is missing or over 15 min old (`coverage.oi` says why).\nSign vs price sign gives the 4-quadrant read: OI↑+price↑ = new longs,\nOI↑+price↓ = new shorts, OI↓ = position closing.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "rel": {
+                "$ref": "#/$defs/RelWindows"
+              },
+              "usd": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "venues": {
+                "$ref": "#/$defs/OiVenues"
+              }
+            },
+            "required": [
+              "rel",
+              "venues"
+            ],
+            "type": "object"
+          },
+          "OiVenue": {
+            "description": "One venue's OI in the snapshot.",
+            "properties": {
+              "usd": {
+                "description": "Open interest on this venue, USD (= get_market_state venues.<venue>.oi_usd).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "OiVenueSeries": {
+            "description": "Per-venue OI series, aligned with `history.t`.",
+            "properties": {
+              "binance": {
+                "items": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "bybit": {
+                "items": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "hyperliquid": {
+                "items": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "okx": {
+                "items": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "binance",
+              "bybit",
+              "okx",
+              "hyperliquid"
+            ],
+            "type": "object"
+          },
+          "OiVenues": {
+            "properties": {
+              "binance": {
+                "$ref": "#/$defs/OiVenue"
+              },
+              "bybit": {
+                "$ref": "#/$defs/OiVenue"
+              },
+              "hyperliquid": {
+                "$ref": "#/$defs/OiVenue"
+              },
+              "okx": {
+                "$ref": "#/$defs/OiVenue"
+              }
+            },
+            "required": [
+              "binance",
+              "bybit",
+              "okx",
+              "hyperliquid"
+            ],
+            "type": "object"
+          },
+          "RelWindows": {
+            "description": "Rel-to-median multipliers per trailing window (`1.4` = 140 % of the\nwindow's hourly median — a MULTIPLIER, not a percent).",
+            "properties": {
+              "1d": {
+                "description": "Current vs the trailing 1-day hourly median (multiplier, ×).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "1m": {
+                "description": "Current vs the trailing 1-month hourly median (multiplier, ×).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "1w": {
+                "description": "Current vs the trailing 1-week hourly median (multiplier, ×).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "age_seconds": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "as_of": {
+            "description": "Snapshot assembly time, RFC3339 UTC (= get_market_state as_of).",
+            "type": "string"
+          },
+          "coverage": {
+            "$ref": "#/$defs/OiCoverage"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OiHistory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when `from` was given."
+          },
+          "oi": {
+            "$ref": "#/$defs/OiSnapshot"
+          },
+          "symbol": {
+            "description": "Uppercase symbol, e.g. `BTC`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "as_of",
+          "age_seconds",
+          "oi",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Open interest (cross-exchange)",
         "readOnlyHint": true,
         "openWorldHint": false
       }
@@ -2562,7 +4151,7 @@
     },
     {
       "name": "get_state_history",
-      "description": "Time series of any numeric market-state fields from the 15-minute full-state archive — the derivative/trend view get_market_state cannot give. Answers: \"How did OI build over the last 3 days?\", \"Is funding percentile rising or falling this week?\", \"When did the book skew flip?\". fields = dotted numeric paths of get_market_state (1..=16), e.g. funding.percentile, oi.usd, obi.skew, cvd.delta_usd, basis_bps, price.last, depth.bid_usd.10bps, venues.binance.oi_usd. Returns parallel arrays: t (epoch ms, ascending) + series[field] aligned with t; null = that field was not populated in the archived row (honest hole, common near the archive's start — blocks accrue at their own pace). Downsampling: max_points 1..=1000 (default 200); stride in the response says how many 15-min rows each point skips; the newest row is never sampled away. coverage.archive_from/to are the WHOLE archive's bounds — the archive is YOUNG (born 2026-07-03) and grows a row per 15 min per asset; a thin answer is honest, not broken. from/to accept RFC3339, YYYY-MM-DD or epoch ms. Read-only.",
+      "description": "Time series of any numeric market-state fields from the 15-minute full-state archive — the derivative/trend view get_market_state cannot give. Answers: \"How did OI build over the last 3 days?\", \"Is funding percentile rising or falling this week?\", \"When did the book skew flip?\". fields = dotted numeric paths of get_market_state (1..=16), e.g. funding.percentile, oi.usd (open interest), obi.skew, cvd.delta_usd (cumulative volume delta over get_market_state's rolling window, sampled every 15 min), basis_bps, price.last, depth.bid_usd.10bps, venues.binance.oi_usd. Returns parallel arrays: t (epoch ms, ascending) + series[field] aligned with t; null = that field was not populated in the archived row (honest hole, common near the archive's start — blocks accrue at their own pace). Downsampling: max_points 1..=1000 (default 200); stride in the response says how many 15-min rows each point skips; the newest row is never sampled away. coverage.archive_from/to are the WHOLE archive's bounds — the archive is YOUNG (born 2026-07-03) and grows a row per 15 min per asset; a thin answer is honest, not broken. Depth: Free accounts read the last 31 days (no from = exactly that); older rows need MarketTrace Pro, which reads the whole archive, and the refusal carries the account's upgrade link. from/to accept RFC3339, YYYY-MM-DD or epoch ms. For OI alone use get_open_interest. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -2574,7 +4163,7 @@
             "type": "array"
           },
           "from": {
-            "description": "Range start: RFC3339 (`2026-07-03T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight), or epoch milliseconds. Default: the whole archive.",
+            "description": "Range start: RFC3339 (`2026-07-03T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight), or epoch milliseconds. Default: the whole archive on Pro,\nthe last 31 days on Free (older rows need Pro).",
             "type": [
               "string",
               "null"
@@ -2594,7 +4183,7 @@
             "type": "string"
           },
           "to": {
-            "description": "Range end, same formats. Default: the whole archive.",
+            "description": "Range end, same formats. Default: now.",
             "type": [
               "string",
               "null"

@@ -18,7 +18,10 @@ interpretation is yours.
 3. **Base rate via `get_conditional_outcomes(...)`.** Before treating a
    condition as meaningful ("funding is at the 92nd percentile"), ask what
    *actually happened* after it historically. This replaces folklore with
-   measured forward-return distributions from the feed's own data.
+   measured forward-return distributions from the feed's own data. On Pro,
+   `conditions` combines up to three conditions that must hold in the same
+   hour, and `get_market_state` ends with a `history_check` call already
+   filled in for the live funding band.
 4. **Trend via `get_state_history(fields, ...)`.** The snapshot is a moment;
    history is the shape. Is OI building or unwinding? Is funding rising all
    week? Pull the time series of the exact fields you care about.
@@ -34,6 +37,10 @@ interpretation is yours.
    event archive starts 2026-10-03, earlier windows are honestly empty);
    `get_stacked_imbalances` lists stacked diagonal buy/sell imbalance runs per
    candle (1m…1h, ratio 2/3/4; the same rule as the MarketTrace footprint chart).
+
+Need a long series in a spreadsheet or notebook rather than in the reply? On
+Pro, `get_export_link` returns a 15-minute link to a CSV file of the state
+archive, candles or liquidations.
 
 Unsure which tool answers a question? Call `help`: it returns every tool with a
 working example call, the limits, and where open interest, CVD and the funding
