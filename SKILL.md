@@ -38,6 +38,16 @@ interpretation is yours.
    `get_stacked_imbalances` lists stacked diagonal buy/sell imbalance runs per
    candle (1m…1h, ratio 2/3/4; the same rule as the MarketTrace footprint chart).
 
+Liquidations in depth: `get_liquidation_map` gives the expected liquidation
+levels near the price (24h; 7d and 30d on Pro). On Pro it also takes a
+`leverage` layer (10x, 25x, 50x or 100x: a scenario as if all open interest
+sat at that one leverage; layers do not add up) and returns `sides`, the
+expected long dollars below and short dollars above the price within 2, 5
+and 10 %. `get_liquidation_cascades` (Pro) lists the recorded cascades, newest
+first, with what each did to the order book near the price; call it again
+with an `id` from the list for that cascade minute by minute. It describes
+what happened, not what will.
+
 Need a long series in a spreadsheet or notebook rather than in the reply? On
 Pro, `get_export_link` returns a 15-minute link to a CSV file of the state
 archive, candles or liquidations.
@@ -60,6 +70,11 @@ rate live (they are fields of the tools above, not tools of their own).
 - `aggressor` (big trades) → `buy` = the taker bought, `sell` = the taker sold.
 - `wall_side` (footprint events) → `bid` = resting buy orders, `ask` = resting
   sell orders; `*_usd` sizes are whole dollars.
+- `sides[].skew` (liquidation map, Pro) → **−1..+1**; positive = more short
+  liquidations expected above the price than long ones below.
+- `book.drop` (cascades) → **0–1**, the share of the usual near-price book
+  that was gone at its thinnest minute; `held` = that minute still had 80 %
+  of the usual book or more.
 
 ## Semantics that are easy to misread
 

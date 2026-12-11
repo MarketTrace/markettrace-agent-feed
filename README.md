@@ -33,22 +33,24 @@ Hyperliquid**:
 | `get_stacked_imbalances` | Stacked footprint imbalances from the consolidated tape: diagonal buy and sell runs per candle (1m…1h) with price band and USD size. *"Where did aggressive buyers stack up on BTC this morning?"* |
 | `get_open_interest` | Cross-venue open interest with its 1h change in coins, the per-venue split and its 15-minute history. |
 | `get_cvd` | Cumulative volume delta per candle with its running sum and approximate USD, from the same tape as `get_ohlcv`. |
-| `get_liquidation_map` | Expected liquidation levels near the price with what was realized at each: 24h free, 7d and 30d with Pro. |
+| `get_liquidation_map` | Expected liquidation levels near the price with what was realized at each: 24h free; 7d and 30d, the leverage layers (10x, 25x, 50x, 100x) and the expected long and short sides with Pro. |
 | `get_liquidations_history` | Long and short liquidations per time bucket over up to 31 days of the liquidation archive (Pro). |
+| `get_liquidation_cascades` | Recorded liquidation cascades and what each did to the order book near the price: how far it fell, whether it held, minutes to recover; one cascade minute by minute by its id (Pro). *"How deep did the last BTC cascade take the book?"* |
 | `get_export_link` | A link, valid for 15 minutes, to a CSV file of MarketTrace's own archives: the 15-minute market state, consolidated candles or individual liquidations (Pro). |
 | `help` | A guide to the server itself: every tool grouped by the question it answers, a working example call for each, the symbols, how to read the scales, the limits, and where data without its own tool lives (open interest, CVD, funding rate). *"Which tool gives me open interest?"* |
 
-**Data:** funding rates, open interest, cumulative volume delta (CVD), order-book depth, liquidations, OHLCV candles with per-candle delta, volume-profile levels, large aggressive orders, order-book wall events, stacked footprint imbalances.
+**Data:** funding rates, open interest, cumulative volume delta (CVD), order-book depth, liquidations and liquidation cascades, OHLCV candles with per-candle delta, volume-profile levels, large aggressive orders, order-book wall events, stacked footprint imbalances.
 
 **Honesty model:** every metric carries a `coverage` entry (venues, window
 depth, freshness); thin history answers with disclosed depth instead of
 made-up numbers; conditional outcomes go `history_silent` below the evidence
 floor; every response self-declares its age. Reports history, not predictions.
 
-**Free and Pro:** sign-in is free with an email, and 14 of the 16 tools work on a free
-account. [MarketTrace Pro](https://markettrace.ai/pro) adds two tools
-(`get_liquidations_history`, `get_export_link`), the 7- and 30-day liquidation map, the
-whole state archive (free: the last 31 days), up to three conditions at once in
+**Free and Pro:** sign-in is free with an email, and 14 of the 17 tools work on a free
+account. [MarketTrace Pro](https://markettrace.ai/pro) adds three tools
+(`get_liquidations_history`, `get_liquidation_cascades`, `get_export_link`), the 7- and
+30-day liquidation map with its leverage layers and expected sides, the whole state
+archive (free: the last 31 days), up to three conditions at once in
 `get_conditional_outcomes`, a ready history check in `get_market_state`, and ten times
 the rate limits. A free account that asks for a Pro feature gets a plain refusal with
 an upgrade link tied to that account.

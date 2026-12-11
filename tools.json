@@ -1,6 +1,6 @@
 {
-  "version": "1.15.0",
-  "generated_at": "2026-12-05T00:00:00Z",
+  "version": "1.16.0",
+  "generated_at": "2026-12-11T00:00:00Z",
   "tools": [
     {
       "name": "get_big_trades",
@@ -1851,11 +1851,926 @@
       }
     },
     {
-      "name": "get_liquidation_map",
-      "description": "Liquidation map for one symbol: the price levels near the price where the liquidation model estimates the most leveraged positions would be liquidated, with what really was liquidated at each level during the window. Answers: \"Where are the big liquidation levels on BTC?\", \"Were longs or shorts liquidated more this week?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. window: 24h (default), 7d or 30d; 24h is free; 7d and 30d need Pro. Returns the price, total liquidated and long_share for the window, the largest single liquidation and the largest one-minute burst, the largest expected cluster within ±5 % (cluster) and the five largest expected levels each side within ±10 % (above, below), each with level, distance (fraction of the price, negative below), side, expected_usd and realized_usd, plus coverage (where the tape starts, Hyperliquid's share of open interest, the window end). Expected levels are an estimate of the liqmap_model_v2 model from Binance, Bybit and OKX open interest, spread over leverage from 5x to 125x (most of it under 25x); realized_usd is what was actually liquidated at the level in the window (Binance, Bybit, OKX liquidation tape). For liquidations over time use get_liquidations_history; for the last hour get_liquidations_recent. Descriptive: expected levels are a model estimate, not a forecast. Read-only.",
+      "name": "get_liquidation_cascades",
+      "description": "Pro. Liquidation cascades: bursts of forced liquidations on one coin, newest first, and what each did to the order book. A minute triggers when the five minutes ending with it hold liquidations (Binance, Bybit and OKX together) at or above the coin's threshold, $25M for BTC and ETH, $5M for every other coin, from at least two of the three exchanges; triggers 30 minutes apart or closer are one cascade, from 4 minutes before the first to the end of the last; each joins the list an hour or more after it ends. HYPE's are its Binance, Bybit and OKX liquidations. Without id: a list; symbol (default all nine), from and to filter on the start (both included; RFC3339, YYYY-MM-DD or epoch ms), limit 1-50 (default 20; more is an error). Returns n_total (matches before limit), cascades and coverage (each coin's archive start and threshold). Each cascade has whole-USD totals (long = long positions liquidated) per venue, the largest liquidation, the price move, map (what the liquidation map expected on the levels the price crossed and what was liquidated there, with its model: liqmap_model_v1 before 2026-12-01; scores of two versions do not compare) and book: the order book within 3 bps of the price on four venues against its normal, the median of the day before; drop = 1 − its lowest minute / normal; held = its lowest minute stayed at 80 % of normal or more; recovery_min = minutes from the low back to 80 % (null if not within three hours). With id (from the list): {cascade}, the same plus book_detail (the thinnest 5-second sample, recovered_ms, turn_ms = the first minute after the largest liquidation in which market orders went the other way, settled), each venue's own book, the break every 15 s (book, price, liquidations), market buys and sells per minute, the book per minute through the recovery, and rank (deeper_than = the share of the other recorded cascades whose drop was smaller). Book fields are null when the book was not recorded. Read-only. Describes what happened; not a forecast.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
+          "from": {
+            "description": "Cascades that start at or after this: RFC3339 (`2026-11-20T00:00:00Z`), `YYYY-MM-DD`\n(UTC midnight) or epoch milliseconds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "One cascade by its id from the list (e.g. `btc-2026-11-26-0013`), with what it did to\nthe order book. Alone: no other argument with it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "How many, newest first: 1 to 50 (default 20). More is an error, never a cut.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "One coin: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a `USDT`\nsuffix is accepted). Default: all nine.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "Cascades that start at or before this (included), same formats.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "$defs": {
+          "LiqCascade": {
+            "description": "One cascade as the list gives it.",
+            "properties": {
+              "book": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeBook"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What it did to the order book; null when the book was not recorded."
+              },
+              "end_ms": {
+                "description": "The end of its last triggering minute, epoch ms.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "id": {
+                "description": "Pass it as `id` for this cascade's detail.",
+                "type": "string"
+              },
+              "largest": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeLargest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The largest single liquidation; null when not recorded."
+              },
+              "long_usd": {
+                "description": "Of it, long positions liquidated (forced sells), whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "map": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeMap"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The liquidation map against the move; null when not scored."
+              },
+              "minutes": {
+                "description": "end − start, minutes.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "n_events": {
+                "description": "Liquidations counted.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "price": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadePrice"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The price over the cascade; null when not recorded."
+              },
+              "short_usd": {
+                "description": "Short positions liquidated (forced buys), whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "start_ms": {
+                "description": "4 minutes before its first triggering minute, epoch ms.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "symbol": {
+                "description": "Uppercase symbol, e.g. `BTC`.",
+                "type": "string"
+              },
+              "threshold_usd": {
+                "description": "The coin's threshold when the cascade was recorded (the five-minute sum that triggers a\nminute), whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total_usd": {
+                "description": "Liquidated in the cascade on Binance, Bybit and OKX, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "venues_usd": {
+                "$ref": "#/$defs/LiqCascadeVenuesUsd"
+              }
+            },
+            "required": [
+              "id",
+              "symbol",
+              "start_ms",
+              "end_ms",
+              "minutes",
+              "total_usd",
+              "long_usd",
+              "short_usd",
+              "venues_usd",
+              "n_events",
+              "threshold_usd"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeBook": {
+            "description": "The order book within 3 bps of each venue's mid, four venues together, against its normal\n(the median of the day before, up to 30 minutes before the start).",
+            "properties": {
+              "drop": {
+                "description": "1 − its lowest minute (from 5 minutes before the start to 5 after the end) / normal,\n4 dp; negative = never below normal.",
+                "format": "double",
+                "type": "number"
+              },
+              "held": {
+                "description": "The low stayed at 80 % of normal or more.",
+                "type": "boolean"
+              },
+              "recovery_min": {
+                "description": "Minutes from the low back to 80 % of normal; 0 when held; null when not back within\nthree hours of the end.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "drop",
+              "held"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeBookDetail": {
+            "properties": {
+              "low_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "low_usd": {
+                "description": "Its lowest minute, whole USD, and when (epoch ms).",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "normal_usd": {
+                "description": "The book's normal, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "recovered_ms": {
+                "description": "The first minute after the low at 80 % of normal or more; null when not back.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "settled": {
+                "description": "False while the book is not back and three hours have not passed: the numbers may\nstill change.",
+                "type": "boolean"
+              },
+              "thinnest_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "thinnest_usd": {
+                "description": "Its thinnest 5-second sample, whole USD, and when.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "turn_ms": {
+                "description": "The first minute after the largest liquidation's in which market orders went the other\nway; null when they did not.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "normal_usd",
+              "low_usd",
+              "low_ms",
+              "thinnest_usd",
+              "thinnest_ms",
+              "settled"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeBreak": {
+            "description": "Value k of each series is at from_ms + k × step_ms.",
+            "properties": {
+              "book_usd": {
+                "description": "The book, whole USD; null where no sample.",
+                "items": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "from_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "liq_long_usd": {
+                "description": "Long and short liquidations, whole USD.",
+                "items": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "liq_short_usd": {
+                "items": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "price": {
+                "description": "The venues' mid; null where no sample.",
+                "items": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "step_ms": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "from_ms",
+              "step_ms",
+              "book_usd",
+              "price",
+              "liq_long_usd",
+              "liq_short_usd"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeDetail": {
+            "description": "One cascade with what it did to the order book (`id`). Every field past the list's is null\nwhen the book was not recorded.",
+            "properties": {
+              "book": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeBook"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What it did to the order book; null when the book was not recorded."
+              },
+              "book_detail": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeBookDetail"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "break": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeBreak"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Around the break, every 15 s."
+              },
+              "end_ms": {
+                "description": "The end of its last triggering minute, epoch ms.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "flow": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeFlow"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Market orders per minute over the same span."
+              },
+              "id": {
+                "description": "Pass it as `id` for this cascade's detail.",
+                "type": "string"
+              },
+              "largest": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeLargest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The largest single liquidation; null when not recorded."
+              },
+              "long_usd": {
+                "description": "Of it, long positions liquidated (forced sells), whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "map": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeMap"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The liquidation map against the move; null when not scored."
+              },
+              "minutes": {
+                "description": "end − start, minutes.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "n_events": {
+                "description": "Liquidations counted.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "price": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadePrice"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The price over the cascade; null when not recorded."
+              },
+              "rank": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeRank"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where its drop stands among every other cascade with a recorded book, all coins."
+              },
+              "recovery": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeRecovery"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The book per minute from 20 minutes before the start until it came back."
+              },
+              "short_usd": {
+                "description": "Short positions liquidated (forced buys), whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "start_ms": {
+                "description": "4 minutes before its first triggering minute, epoch ms.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "symbol": {
+                "description": "Uppercase symbol, e.g. `BTC`.",
+                "type": "string"
+              },
+              "threshold_usd": {
+                "description": "The coin's threshold when the cascade was recorded (the five-minute sum that triggers a\nminute), whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total_usd": {
+                "description": "Liquidated in the cascade on Binance, Bybit and OKX, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "venues": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeVenueBooks"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Each venue's own book; a venue is null when its book was not known."
+              },
+              "venues_usd": {
+                "$ref": "#/$defs/LiqCascadeVenuesUsd"
+              }
+            },
+            "required": [
+              "id",
+              "symbol",
+              "start_ms",
+              "end_ms",
+              "minutes",
+              "total_usd",
+              "long_usd",
+              "short_usd",
+              "venues_usd",
+              "n_events",
+              "threshold_usd"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeFlow": {
+            "description": "Value k of each series is the minute from from_ms + k × step_ms.",
+            "properties": {
+              "buy_usd": {
+                "description": "Market buys and sells on the four venues, whole USD.",
+                "items": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "from_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "incomplete": {
+                "description": "The venues whose trades the tape missed that minute.",
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "sell_usd": {
+                "items": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "step_ms": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "from_ms",
+              "step_ms",
+              "buy_usd",
+              "sell_usd",
+              "incomplete"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeLargest": {
+            "properties": {
+              "price": {
+                "format": "double",
+                "type": "number"
+              },
+              "side": {
+                "description": "`long` (a long position liquidated) or `short`.",
+                "type": "string"
+              },
+              "ts_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "usd": {
+                "description": "Whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "venue": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "usd",
+              "side",
+              "venue",
+              "price",
+              "ts_ms"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeMap": {
+            "properties": {
+              "expected_usd": {
+                "description": "What the map expected on them, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "levels": {
+                "description": "Expected liquidation levels the price crossed.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "model": {
+                "description": "The model version of the score: `liqmap_model_v1` before 2026-12-01, `liqmap_model_v2`\nsince; scores of two versions do not compare.",
+                "type": "string"
+              },
+              "ratio": {
+                "description": "realized / expected, 4 dp; null when no level was crossed.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "realized_usd": {
+                "description": "What was liquidated near them, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "model",
+              "levels",
+              "expected_usd",
+              "realized_usd"
+            ],
+            "type": "object"
+          },
+          "LiqCascadePrice": {
+            "properties": {
+              "change": {
+                "description": "end / start − 1, 4 dp.",
+                "format": "double",
+                "type": "number"
+              },
+              "end": {
+                "format": "double",
+                "type": "number"
+              },
+              "max": {
+                "format": "double",
+                "type": "number"
+              },
+              "min": {
+                "format": "double",
+                "type": "number"
+              },
+              "start": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "start",
+              "end",
+              "min",
+              "max",
+              "change"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeRank": {
+            "properties": {
+              "deeper_than": {
+                "description": "The share of them whose drop was smaller, 4 dp.",
+                "format": "double",
+                "type": "number"
+              },
+              "n": {
+                "description": "Other cascades with a recorded book.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "n",
+              "deeper_than"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeRecovery": {
+            "properties": {
+              "book_usd": {
+                "description": "The book per minute, whole USD; null where no sample.",
+                "items": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "from_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "step_ms": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "from_ms",
+              "step_ms",
+              "book_usd"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeVenueBook": {
+            "properties": {
+              "held": {
+                "type": "boolean"
+              },
+              "low_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "low_usd": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "normal_usd": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "recovered_ms": {
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "normal_usd",
+              "low_usd",
+              "low_ms",
+              "held"
+            ],
+            "type": "object"
+          },
+          "LiqCascadeVenueBooks": {
+            "properties": {
+              "binance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeVenueBook"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bybit": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeVenueBook"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hyperliquid": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeVenueBook"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "okx": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LiqCascadeVenueBook"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "LiqCascadeVenuesUsd": {
+            "description": "Liquidated per venue, whole USD.",
+            "properties": {
+              "binance": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "bybit": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "okx": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "binance",
+              "bybit",
+              "okx"
+            ],
+            "type": "object"
+          },
+          "LiqCascadesCoin": {
+            "properties": {
+              "archive_start_ms": {
+                "description": "Where the liquidation archive starts, epoch ms; null without one. No cascade before it\ncan be on the list.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "threshold_usd": {
+                "description": "The coin's threshold today, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "symbol",
+              "threshold_usd"
+            ],
+            "type": "object"
+          },
+          "LiqCascadesCoverage": {
+            "properties": {
+              "assets": {
+                "items": {
+                  "$ref": "#/$defs/LiqCascadesCoin"
+                },
+                "type": "array"
+              },
+              "rule": {
+                "description": "What makes a cascade, in one line.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule",
+              "assets"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "cascade": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LiqCascadeDetail"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `id`: the cascade and what it did to the order book."
+          },
+          "cascades": {
+            "description": "List: newest first.",
+            "items": {
+              "$ref": "#/$defs/LiqCascade"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LiqCascadesCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "List: each coin asked about (the one named, else all nine) and the rule."
+          },
+          "n_total": {
+            "description": "List: how many cascades match the filters before `limit` (more than listed = more to\nask for).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Liquidation cascades",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_liquidation_map",
+      "description": "Liquidation map for one symbol: the price levels near the price where the liquidation model estimates the most leveraged positions would be liquidated, with what really was liquidated at each level during the window. Answers: \"Where are the big liquidation levels on BTC?\", \"Were longs or shorts liquidated more this week?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. window: 24h (default), 7d or 30d; 24h is free; 7d and 30d need Pro. Returns the price, total liquidated and long_share for the window, the largest single liquidation and the largest one-minute burst, the largest expected cluster within ±5 % (cluster) and the five largest expected levels each side within ±10 % (above, below), each with level, distance (fraction of the price, negative below), side, expected_usd and realized_usd, plus coverage (where the tape starts, Hyperliquid's share of open interest, the window end). Expected levels are an estimate of the liqmap_model_v2 model from Binance, Bybit and OKX open interest, spread over leverage from 5x to 125x (most of it under 25x); realized_usd is what was actually liquidated at the level in the window (Binance, Bybit, OKX liquidation tape). Pro: leverage = 10x, 25x, 50x or 100x shows the map as if ALL open interest were at that one leverage — a scenario, not a slice of the default map; layers do not add up. A layer changes only the expected levels (cluster, above, below, sides); total_usd, long_share, the largest event and burst and realized_usd are what the window's tape printed, the same in every layer. Pro replies also carry leverage and sides: expected long liquidations below and short liquidations above the price within 2, 5 and 10 %, with skew (−1..+1, positive = more short liquidations above); other accounts get neither field. For liquidations over time use get_liquidations_history; for the last hour get_liquidations_recent. Descriptive: expected levels are a model estimate, not a forecast. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "leverage": {
+            "description": "`ladder` (default): open interest spread over leverage from 5x to 125x. Pro: `10x`,\n`25x`, `50x` or `100x` puts ALL of it at that one leverage, a scenario (layers do not\nadd up).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "symbol": {
             "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
             "type": "string"
@@ -2022,6 +2937,43 @@
               "expected_usd"
             ],
             "type": "object"
+          },
+          "LiqMapSide": {
+            "description": "Expected liquidations on each side of the price within one band (Pro).",
+            "properties": {
+              "band_pct": {
+                "description": "The band: levels within ±band_pct % of the price (2, 5 or 10; a band includes the\nnarrower ones).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "long_usd": {
+                "description": "Expected long liquidations below the price within the band, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "short_usd": {
+                "description": "Expected short liquidations above the price within the band, whole USD.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skew": {
+                "description": "(short − long) / (short + long), −1..+1, 4 dp: positive = more short liquidations\nexpected above than long ones below; null when the band holds neither.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "band_pct",
+              "long_usd",
+              "short_usd"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2079,6 +3031,13 @@
               }
             ]
           },
+          "leverage": {
+            "description": "Pro only: the layer the expected levels come from (`ladder`, `10x`, `25x`, `50x` or\n`100x`). Absent for other accounts.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "long_share": {
             "description": "Share of it that was LONGS, 0..1, 4 dp; null when nothing was liquidated.",
             "format": "double",
@@ -2091,6 +3050,16 @@
             "description": "The last price, USD.",
             "format": "double",
             "type": "number"
+          },
+          "sides": {
+            "description": "Pro only: expected long liquidations below and short ones above the price within 2,\n5 and 10 %, in that layer. Absent for other accounts.",
+            "items": {
+              "$ref": "#/$defs/LiqMapSide"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "step_ms": {
             "description": "The model's time step, ms.",
