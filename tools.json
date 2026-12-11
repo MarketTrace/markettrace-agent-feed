@@ -1,10 +1,10 @@
 {
-  "version": "1.17.0",
-  "generated_at": "2026-12-11T00:00:00Z",
+  "version": "1.18.0",
+  "generated_at": "2026-12-11T19:52:13Z",
   "tools": [
     {
       "name": "get_big_trades",
-      "description": "Large aggressive orders (\"big trades\") from the trade tape of Binance, Bybit, OKX and Hyperliquid for a symbol. Answers: \"Any whale market orders on BTC in the last hour?\", \"Were the big prints buying or selling?\", \"Which venue took the largest hit?\". One big trade = all fills that share venue, taker side and exchange timestamp: a market order sweeping several price levels prints as many fills at one instant, and they are summed back into one trade. aggressor: buy = the taker bought, sell = the taker sold. Per trade: t = exchange timestamp, epoch ms; venue; price = volume-weighted fill price, USD; usd = notional, whole dollars. min_usd = smallest notional that counts, at least 50000; default = the asset's threshold on the MarketTrace chart (BTC and ETH 1000000; SOL, BNB, XRP, DOGE and HYPE 500000; ZEC and ENA 100000); the response echoes the value used. totals = count (n) and summed usd of every trade at or above min_usd in the window, per side. trades = at most limit of them (1..=150, default 50): when there are more, the LARGEST are kept and truncated=true; the list is ordered by time. Window: from/to as RFC3339, YYYY-MM-DD or epoch ms; default the last hour; at most 12 h per call and from no older than 31 days, beyond either is an error, not a clamp. settled=false means the window reaches into the last 3 minutes, which the tape may not hold in full yet. coverage.venues lists the venues with tape in the window; an empty list means no tape there, not no trades (ZEC and ENA's tape starts on 2026-11-21 until it is whole on 2026-12-21). An order the trader split into separate child orders shows up as separate smaller trades. Descriptive: a big trade is executed flow, not a signal. Read-only.",
+      "description": "Large aggressive orders (\"big trades\") of one perpetual from the trade tape of Binance, Bybit, OKX and Hyperliquid: the fills of one taker order at one instant, summed into one trade with aggressor (buy or sell), venue, price and usd. min_usd at least 50000, default the asset's chart threshold (BTC and ETH 1000000). Window from/to, default the last hour, at most 12 h and from no older than 31 days. totals count every trade of the window per side; trades lists at most limit (default 50, max 150), the largest kept, in time order. Descriptive: a big trade is executed flow, not a signal. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -25,7 +25,7 @@
             ]
           },
           "min_usd": {
-            "description": "Smallest notional that counts, whole USD, at least 50000. Default:\nthe asset's chart threshold (echoed in the response).\n\nRead as any JSON value and checked in [`big_trades_query`], so a\nfractional, negative or non-numeric value is an invalid_params NAMING\nthe parameter (a typed `u64` would fail inside rmcp's deserializer with\nserde's \"expected u64\" and no field name). The schema says integer.",
+            "description": "Smallest notional that counts, whole USD, at least 50000. Default:\nthe asset's chart threshold (echoed in the response).",
             "format": "uint64",
             "minimum": 0,
             "type": [
@@ -34,7 +34,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "to": {
@@ -53,44 +53,36 @@
       "outputSchema": {
         "$defs": {
           "Aggressor": {
-            "description": "Which side the taker (the aggressive order) was on. Tape convention:\n`ask` fills = the taker bought, `bid` fills = the taker sold.",
             "oneOf": [
               {
                 "const": "buy",
-                "description": "The taker bought (lifted asks).",
                 "type": "string"
               },
               {
                 "const": "sell",
-                "description": "The taker sold (hit bids).",
                 "type": "string"
               }
             ]
           },
           "BigTrade": {
-            "description": "One big trade: all fills of one venue sharing taker side and exchange timestamp.",
             "properties": {
               "aggressor": {
                 "$ref": "#/$defs/Aggressor"
               },
               "price": {
-                "description": "Volume-weighted fill price, USD (8 significant figures).",
                 "format": "double",
                 "type": "number"
               },
               "t": {
-                "description": "Exchange timestamp (`event_ts`), epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
               "usd": {
-                "description": "Notional Σ price × qty, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "venue": {
-                "description": "`binance`, `bybit`, `okx` or `hyperliquid`.",
                 "type": "string"
               }
             },
@@ -104,15 +96,12 @@
             "type": "object"
           },
           "BigTradeTotals": {
-            "description": "Per-side totals over EVERY big trade of the window (not only the listed ones).",
             "properties": {
               "buy": {
-                "$ref": "#/$defs/SideTotal",
-                "description": "Taker bought."
+                "$ref": "#/$defs/SideTotal"
               },
               "sell": {
-                "$ref": "#/$defs/SideTotal",
-                "description": "Taker sold."
+                "$ref": "#/$defs/SideTotal"
               }
             },
             "required": [
@@ -122,10 +111,8 @@
             "type": "object"
           },
           "CoverageEntry": {
-            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
               "basis": {
-                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
                 "type": [
                   "string",
                   "null"
@@ -176,46 +163,37 @@
             "type": "object"
           },
           "CoverageReason": {
-            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
             "oneOf": [
               {
                 "const": "accruing",
-                "description": "Compute exists (or will) but the trailing window is still filling.",
                 "type": "string"
               },
               {
                 "const": "unavailable",
-                "description": "Source or compute not deployed yet.",
                 "type": "string"
               },
               {
                 "const": "degraded",
-                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
                 "type": "string"
               },
               {
                 "const": "stale",
-                "description": "The live source timestamp exceeds the freshness bound.",
                 "type": "string"
               },
               {
                 "const": "hourly_rebuild",
-                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
           },
           "SideTotal": {
-            "description": "Count and summed notional of one taker side.",
             "properties": {
               "n": {
-                "description": "Big trades on this side in the window.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "usd": {
-                "description": "Their summed notional, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -231,43 +209,35 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "coverage": {
-            "$ref": "#/$defs/CoverageEntry",
-            "description": "`venues` = venues whose tape holds at least one print inside the\nwindow (empty = no tape there, not no trades)."
+            "$ref": "#/$defs/CoverageEntry"
           },
           "from": {
-            "description": "Window start (inclusive), RFC3339 UTC.",
             "type": "string"
           },
           "min_usd": {
-            "description": "Smallest notional that counts, whole USD — the value actually used.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "settled": {
-            "description": "`false` while the window reaches into the last 3 minutes, which the\ntape may not hold in full yet.",
             "type": "boolean"
           },
           "symbol": {
-            "description": "Uppercase asset symbol, e.g. `BTC`.",
             "type": "string"
           },
           "to": {
-            "description": "Window end (exclusive), RFC3339 UTC.",
             "type": "string"
           },
           "totals": {
             "$ref": "#/$defs/BigTradeTotals"
           },
           "trades": {
-            "description": "At most `limit` trades — the largest by `usd` — ordered by `t`, then\n`venue`, then `aggressor`.",
             "items": {
               "$ref": "#/$defs/BigTrade"
             },
             "type": "array"
           },
           "truncated": {
-            "description": "`true` when the window held more big trades than `limit`.",
             "type": "boolean"
           }
         },
@@ -292,7 +262,7 @@
     },
     {
       "name": "get_conditional_outcomes",
-      "description": "Measured HISTORY of forward returns after a stated condition — the base rate from this feed's own data, replacing folklore like \"high funding = squeeze\". Answers: \"What happened historically after funding above the 90th percentile?\", \"When OBI stayed bid-heavy while funding was positive, what did the next 24h look like?\". Condition fields AND together (state at least one). Funding (multi-year series): funding_pct_gte/lte (AS-OF percentile 0..100 — the rank the live endpoint showed at that moment, no look-ahead), streak_h_gte (hours funding kept its sign), funding_sign (positive|negative). Archive (v2, 15-min state archive — YOUNG series, growing daily): archive_feature ∈ obi_skew (−1..+1) | oi_chg_1h_pct (%) | taker_buy_ratio (0..1) | basis_bps, with archive_gte/lte (raw value, no sample floor) and archive_pct_gte/lte (as-of percentile). An archive condition shrinks the match window to the INTERSECTION of the series' spans — the response window and coverage.archive.{window_days,n_samples} disclose exactly how thin the evidence is; weight accordingly. Pro — conditions: 2 to 3 conditions that must ALL hold on the same hour, each {feature, gte?, lte?, pct_gte?, pct_lte?} with at least one bound; feature ∈ funding (pct_gte/pct_lte only) | obi_skew | oi_chg_1h_pct | taker_buy_ratio | basis_bps, each feature once. It replaces the single-condition fields above (send one form or the other); a Free account gets an upgrade message and the free fields keep working. The match window is the INTERSECTION of every condition's series: window names it, coverage.series gives each series' source, span and sample count, condition echoes the items, and current_conditions gives where the last shared hour sits on each condition axis (value, as-of percentile; current is null then). horizons: [\"4h\",\"24h\",\"72h\"] default, each 1h..168h. Per horizon: n_matches (raw), n_effective (overlap-collapsed — overlapping forward windows are NOT independent samples; all stats use the collapsed set), median/p10/p90 forward return in PERCENT, hit_rate_up (RATIO 0..1), max_dd_median_pct (median worst drawdown before the horizon resolves, ≤0). verdict=history_silent means the condition matched too rarely to measure (n_effective<12 on every horizon): a first-class answer — you are trading on belief, size accordingly; stats are null, never noise. warnings flag overlap collapse, 14-day clustering and silenced horizons. matches_sample = up to 50 audit timestamps. current = where the LAST hour of the same series sits on the condition axes (funding_pct as-of percentile, null below the floor; streak_h; sign) — read the band it falls in, then ask about that band; null only when there is no funding series. Percentile-form conditions exist only once the ranked series has coverage.warmup_samples (12) points — a STRUCTURAL floor (a rank among 2 points is degenerate), not a maturity gate; nothing time-based is withheld. Prices: Binance 1h closes (coverage.price_src). REPORTS HISTORY, NOT PREDICTIONS — past conditional distributions do not imply future returns. Read-only.",
+      "description": "The historical base rate after a condition: forward returns (median, p10 and p90 in %, hit rate 0..1, median drawdown) at 4h, 24h and 72h by default (horizons, each 1h..168h) after the hours that met it, from this feed's own data. Free, one condition: funding_pct_gte / funding_pct_lte (as-of funding percentile 0..100), streak_h_gte, funding_sign, or archive_feature (obi_skew, oi_chg_1h_pct, taker_buy_ratio, basis_bps) with archive_gte / archive_lte (raw) or archive_pct_gte / archive_pct_lte (percentile); the fields AND together. Pro: conditions, 2 to 3 that must all hold on the same hour. verdict history_silent = too few matches to measure (stats null). Reports history, not predictions. Read-only.",
       "inputSchema": {
         "$defs": {
           "OutcomesConditionItem": {
@@ -345,14 +315,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "archive_feature": {
-            "description": "v2: condition on ONE archived state feature (15-min archive):\n`obi_skew` (−1..+1), `oi_chg_1h_pct` (%), `taker_buy_ratio` (0..1),\n`basis_bps`. ANDs with the funding fields; the match window becomes\nthe INTERSECTION of the constrained series' spans. Needs at least one\narchive threshold below.",
+            "description": "One archived state feature to condition on: `obi_skew` (−1..+1),\n`oi_chg_1h_pct` (%), `taker_buy_ratio` (0..1) or `basis_bps`. Needs at\nleast one of the archive thresholds below.",
             "type": [
               "string",
               "null"
             ]
           },
           "archive_gte": {
-            "description": "Match hours where the archive feature's RAW value ≥ this (raw\nthresholds have no sample floor — they exist from the first point).",
+            "description": "Match hours where the archive feature's RAW value ≥ this.",
             "format": "double",
             "type": [
               "number",
@@ -368,7 +338,7 @@
             ]
           },
           "archive_pct_gte": {
-            "description": "Match hours where the feature's AS-OF percentile ≥ this (0..=100; the\nrank exists only once its series has warmup_samples points).",
+            "description": "Match hours where the feature's AS-OF percentile ≥ this (0..=100).",
             "format": "double",
             "type": [
               "number",
@@ -384,7 +354,7 @@
             ]
           },
           "conditions": {
-            "description": "Pro: 2 to 3 conditions that must ALL hold on the same hour, each\n`{feature, gte?, lte?, pct_gte?, pct_lte?}` with at least one bound.\n`feature` is `funding` (pct_gte / pct_lte only: the as-of percentile\n0..=100) or an archive feature `obi_skew`, `oi_chg_1h_pct`,\n`taker_buy_ratio`, `basis_bps` (gte / lte on the raw value, pct_gte /\npct_lte on the as-of percentile). Each feature once. Replaces the\nsingle-condition parameters above: send one form or the other. The\nmatch window is the INTERSECTION of the series' spans.",
+            "description": "Pro: 2 to 3 conditions that must ALL hold on the same hour, each\n`{feature, gte?, lte?, pct_gte?, pct_lte?}` with at least one bound, each\nfeature once. Instead of the single-condition parameters, not with them.",
             "items": {
               "$ref": "#/$defs/OutcomesConditionItem"
             },
@@ -394,7 +364,7 @@
             ]
           },
           "funding_pct_gte": {
-            "description": "Match hours where the AS-OF funding percentile was ≥ this (0..=100).\n\"As-of\" = the rank the live endpoint reported at that moment — computed\nonly from data available then, no look-ahead.",
+            "description": "Match hours where the AS-OF funding percentile was ≥ this (0..=100).",
             "format": "double",
             "type": [
               "number",
@@ -435,7 +405,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           }
         },
@@ -447,7 +417,6 @@
       "outputSchema": {
         "$defs": {
           "FundingSign": {
-            "description": "Sign filter for the funding condition. `positive` = longs pay shorts.",
             "enum": [
               "positive",
               "negative"
@@ -455,10 +424,8 @@
             "type": "string"
           },
           "HorizonOutcome": {
-            "description": "Forward-return distribution at one horizon. Stats are `null` when\n`n_effective` is below the measurability floor (12) — that horizon is\nhistory-silent, NOT zero.",
             "properties": {
               "hit_rate_up": {
-                "description": "Share of effective matches with a positive forward return, 0..1.",
                 "format": "double",
                 "type": [
                   "number",
@@ -466,7 +433,6 @@
                 ]
               },
               "max_dd_median_pct": {
-                "description": "Median worst drawdown from entry close within (t, t+h], percent (≤ 0;\ncomputed on hourly lows — the pain endured before the horizon resolves).",
                 "format": "double",
                 "type": [
                   "number",
@@ -474,7 +440,6 @@
                 ]
               },
               "median_pct": {
-                "description": "Median forward return close(t+h)/close(t) − 1, in percent.",
                 "format": "double",
                 "type": [
                   "number",
@@ -482,19 +447,16 @@
                 ]
               },
               "n_effective": {
-                "description": "Matches thinned so consecutive kept matches are ≥ one horizon apart —\noverlapping forward windows are NOT independent samples. Stats use these.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "n_matches": {
-                "description": "Raw condition matches on the hourly grid (before overlap collapse).",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "p10_pct": {
-                "description": "10th percentile of forward returns, percent (downside tail).",
                 "format": "double",
                 "type": [
                   "number",
@@ -502,7 +464,6 @@
                 ]
               },
               "p90_pct": {
-                "description": "90th percentile of forward returns, percent (upside tail).",
                 "format": "double",
                 "type": [
                   "number",
@@ -517,24 +478,19 @@
             "type": "object"
           },
           "OutcomesArchiveCoverage": {
-            "description": "Provenance of the archive-feature series (v2), when one is constrained.",
             "properties": {
               "feature": {
-                "description": "The feature name as requested (e.g. `obi_skew`).",
                 "type": "string"
               },
               "n_samples": {
-                "description": "Number of archived samples (15-min cadence).",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "src": {
-                "description": "Always `state_history` in v2.",
                 "type": "string"
               },
               "window_days": {
-                "description": "Span of the feature's archived series, days (young archives are SHORT —\nweight accordingly; the answer is honest, not deep).",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -549,13 +505,11 @@
             "type": "object"
           },
           "OutcomesAxisNow": {
-            "description": "One condition axis at the last hour of a `conditions` answer.",
             "properties": {
               "feature": {
                 "type": "string"
               },
               "pct": {
-                "description": "As-of percentile of that hour, 2 dp; `null` while the series is below\n`coverage.warmup_samples`.",
                 "format": "double",
                 "type": [
                   "number",
@@ -563,7 +517,6 @@
                 ]
               },
               "value": {
-                "description": "The raw value (4 dp); `null` for `funding` (its rate is not a condition).",
                 "format": "double",
                 "type": [
                   "number",
@@ -577,17 +530,14 @@
             "type": "object"
           },
           "OutcomesCondition": {
-            "description": "The condition being tested, echoed back as parsed. Any subset of fields may\nbe set (they AND together); at least one must be. Percentiles refer to the\nAS-OF percentile: the rank the live endpoint would have reported at that\nmoment, computed only from data ≤ t (no look-ahead).",
             "properties": {
               "archive_feature": {
-                "description": "Archive feature to condition on (v2, from the 15-min state archive):\n`obi_skew` (−1..+1), `oi_chg_1h_pct` (%), `taker_buy_ratio` (0..1),\n`basis_bps`. One per request; ANDs with the funding fields. The match\nwindow becomes the INTERSECTION of the constrained series' spans.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "archive_gte": {
-                "description": "Match hours where the archive feature's RAW value ≥ this (no sample\nfloor — raw thresholds exist from the first archived point).",
                 "format": "double",
                 "type": [
                   "number",
@@ -595,7 +545,6 @@
                 ]
               },
               "archive_lte": {
-                "description": "Match hours where the archive feature's RAW value ≤ this.",
                 "format": "double",
                 "type": [
                   "number",
@@ -603,7 +552,6 @@
                 ]
               },
               "archive_pct_gte": {
-                "description": "Match hours where the feature's AS-OF percentile ≥ this (0..100).\nRank exists only once its series has `warmup_samples` points.",
                 "format": "double",
                 "type": [
                   "number",
@@ -611,7 +559,6 @@
                 ]
               },
               "archive_pct_lte": {
-                "description": "Match hours where the feature's as-of percentile ≤ this (0..100).",
                 "format": "double",
                 "type": [
                   "number",
@@ -619,7 +566,6 @@
                 ]
               },
               "conditions": {
-                "description": "Pro: 2–3 conditions combined with AND (`conditions` request parameter),\neach on its own series. Echoed as parsed; absent (not `null`) on every\nsingle-condition answer, which is why those answers are unchanged.",
                 "items": {
                   "$ref": "#/$defs/OutcomesConditionItem"
                 },
@@ -629,7 +575,6 @@
                 ]
               },
               "funding_pct_gte": {
-                "description": "Match hours where the as-of funding percentile ≥ this (0..100).",
                 "format": "double",
                 "type": [
                   "number",
@@ -637,7 +582,6 @@
                 ]
               },
               "funding_pct_lte": {
-                "description": "Match hours where the as-of funding percentile ≤ this (0..100).",
                 "format": "double",
                 "type": [
                   "number",
@@ -652,11 +596,9 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Match hours where the cross-venue funding rate has this sign."
+                ]
               },
               "streak_h_gte": {
-                "description": "Match hours where the same-sign funding streak is ≥ this many hours.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -668,14 +610,11 @@
           },
           "OutcomesConditionItem": {
             "additionalProperties": false,
-            "description": "One condition of a `conditions` request. `feature` is `funding` (as-of\npercentile bounds only) or one of the archive features (`obi_skew`,\n`oi_chg_1h_pct`, `taker_buy_ratio`, `basis_bps`); at least one bound is set.\nBounds AND together, inclusive. `gte`/`lte` bound the feature's RAW value\n(no sample floor), `pct_gte`/`pct_lte` its AS-OF percentile 0..100 (the\nrank exists only once the series has `warmup_samples` points).",
             "properties": {
               "feature": {
-                "description": "`funding`, `obi_skew`, `oi_chg_1h_pct`, `taker_buy_ratio` or `basis_bps`.",
                 "type": "string"
               },
               "gte": {
-                "description": "Raw value ≥ this (archive features only).",
                 "format": "double",
                 "type": [
                   "number",
@@ -683,7 +622,6 @@
                 ]
               },
               "lte": {
-                "description": "Raw value ≤ this (archive features only).",
                 "format": "double",
                 "type": [
                   "number",
@@ -691,7 +629,6 @@
                 ]
               },
               "pct_gte": {
-                "description": "As-of percentile ≥ this (0..=100).",
                 "format": "double",
                 "type": [
                   "number",
@@ -699,7 +636,6 @@
                 ]
               },
               "pct_lte": {
-                "description": "As-of percentile ≤ this (0..=100).",
                 "format": "double",
                 "type": [
                   "number",
@@ -713,7 +649,6 @@
             "type": "object"
           },
           "OutcomesCoverage": {
-            "description": "What fed the answer — features used, price source, structural floors.",
             "properties": {
               "archive": {
                 "anyOf": [
@@ -723,11 +658,9 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Provenance of the archive feature, `null` when none was constrained."
+                ]
               },
               "features": {
-                "description": "Condition features the request actually constrained.",
                 "items": {
                   "type": "string"
                 },
@@ -737,11 +670,9 @@
                 "$ref": "#/$defs/OutcomesFundingCoverage"
               },
               "price_src": {
-                "description": "Price series used for forward returns (single-venue by design — no\nconsolidated/venue stitching inside one backtest series).",
                 "type": "string"
               },
               "series": {
-                "description": "`conditions` answers only (absent otherwise): every condition's series\nand span, in request order.",
                 "items": {
                   "$ref": "#/$defs/OutcomesSeriesCoverage"
                 },
@@ -751,7 +682,6 @@
                 ]
               },
               "warmup_samples": {
-                "description": "STRUCTURAL floor: an as-of percentile exists only once its series has\nthis many samples (a rank among 2 points is degenerate, not immature).\nRaw thresholds have no floor. This is mechanics, not a maturity gate.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -766,10 +696,8 @@
             "type": "object"
           },
           "OutcomesCurrent": {
-            "description": "Where the LAST hour of the matched series sits on the condition axes —\nread off the SAME hourly funding series the outcomes were computed on, so\na caller can pick the band \"now\" falls in without re-deriving the ranking\n(and without the look-ahead a client-side rank would smuggle in).",
             "properties": {
               "funding_pct": {
-                "description": "As-of funding percentile of the last hour — the `funding_pct_gte/lte`\naxis, same definition. `null` while the series is below\n`coverage.warmup_samples` (the rank does not exist yet, it is not 0).",
                 "format": "double",
                 "type": [
                   "number",
@@ -784,11 +712,9 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Sign of the cross-venue rate — the `funding_sign` axis. `null` when the\nlast print is exactly zero (neutral matches neither sign condition)."
+                ]
               },
               "streak_h": {
-                "description": "Same-sign funding streak in hours — the `streak_h_gte` axis.",
                 "format": "int64",
                 "type": "integer"
               }
@@ -799,14 +725,11 @@
             "type": "object"
           },
           "OutcomesCurrentConditions": {
-            "description": "Where the LAST hour that every condition's series has sits on each condition\naxis (`conditions` answers) — the band \"now\" falls in, without re-deriving\nthe ranking client-side.",
             "properties": {
               "at": {
-                "description": "That hour, RFC3339 UTC.",
                 "type": "string"
               },
               "axes": {
-                "description": "One entry per condition, in request order.",
                 "items": {
                   "$ref": "#/$defs/OutcomesAxisNow"
                 },
@@ -820,23 +743,19 @@
             "type": "object"
           },
           "OutcomesFundingCoverage": {
-            "description": "Funding-series provenance for the answer.",
             "properties": {
               "n_samples": {
-                "description": "Number of aligned 8h cross-venue samples.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "venues": {
-                "description": "Venues in the consistent-deep cross-venue set the series was built from.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "window_days": {
-                "description": "Aligned-history span in days.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -850,32 +769,25 @@
             "type": "object"
           },
           "OutcomesSeriesCoverage": {
-            "description": "One condition's series in a `conditions` answer: where it comes from and\nthe span it covers. The match window is the INTERSECTION of these spans.",
             "properties": {
               "feature": {
-                "description": "The condition's feature name.",
                 "type": "string"
               },
               "from": {
-                "description": "First stamp of the series, UTC `YYYY-MM-DD` (empty when it has no data).",
                 "type": "string"
               },
               "n_samples": {
-                "description": "Samples in the series (funding: 8h stamps; archive: 15-min rows).",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "src": {
-                "description": "`funding_cross_venue` (the multi-venue funding series) or `state_history`.",
                 "type": "string"
               },
               "to": {
-                "description": "Last stamp of the series, UTC `YYYY-MM-DD` (empty when it has no data).",
                 "type": "string"
               },
               "window_days": {
-                "description": "Span in days.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -892,7 +804,6 @@
             "type": "object"
           },
           "OutcomesVerdict": {
-            "description": "`measurable` = at least one requested horizon has n_effective ≥ 12.\n`history_silent` = the condition matched too rarely to measure — a\nfirst-class answer: you are trading on belief, size accordingly.",
             "enum": [
               "measurable",
               "history_silent"
@@ -900,7 +811,6 @@
             "type": "string"
           },
           "OutcomesWindow": {
-            "description": "The history window the condition was evaluated over — the span of the\nconstrained series (their INTERSECTION when an archive feature joins the\nfunding series; dates are UTC `YYYY-MM-DD`).",
             "properties": {
               "days": {
                 "format": "uint32",
@@ -925,8 +835,7 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "condition": {
-            "$ref": "#/$defs/OutcomesCondition",
-            "description": "The condition as parsed — verify the server understood your hypothesis."
+            "$ref": "#/$defs/OutcomesCondition"
           },
           "coverage": {
             "$ref": "#/$defs/OutcomesCoverage"
@@ -939,8 +848,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "The last hour of the matched series on the condition axes; `null` only\nwhen there is no funding series at all."
+            ]
           },
           "current_conditions": {
             "anyOf": [
@@ -950,32 +858,27 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "`conditions` answers only (absent otherwise): the last hour on every\ncondition axis. `current` is `null` in such an answer."
+            ]
           },
           "horizons": {
             "additionalProperties": {
               "$ref": "#/$defs/HorizonOutcome"
             },
-            "description": "Keyed by horizon label (`\"4h\"`, `\"24h\"`, `\"72h\"`).",
             "type": "object"
           },
           "matches_sample": {
-            "description": "Up to 50 raw match timestamps, oldest first, RFC3339 UTC — the audit\ntrail: any episode can be checked by hand.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "symbol": {
-            "description": "Uppercase asset symbol, e.g. `BTC`.",
             "type": "string"
           },
           "verdict": {
             "$ref": "#/$defs/OutcomesVerdict"
           },
           "warnings": {
-            "description": "Honest caveats: overlap collapse counts, clustering, silenced horizons.",
             "items": {
               "type": "string"
             },
@@ -1005,7 +908,7 @@
     },
     {
       "name": "get_cvd",
-      "description": "Cumulative volume delta (CVD) for a perpetual-futures symbol, from the consolidated trade tape of Binance, Bybit, OKX and Hyperliquid: per-candle delta (taker-buy minus taker-sell volume), its running sum, and the current CVD reading of get_market_state. Answers: \"What's BTC CVD today?\", \"Were takers net buying ETH over the last 24h?\", \"Did CVD diverge from price this week?\". CVD is relative to the window: it starts at 0 at anchor_ms, the open of the first returned candle, so compare its slope, not its level, across calls. Intervals 5m, 15m, 1h, 4h, 1d (default 1h). Window: limit 1..=200 candles back from now (default 100), OR from (RFC3339, YYYY-MM-DD or epoch ms, rounded down to its candle) for every candle from there to now, e.g. from=<today's date> for today's CVD; not both. At most 200 candles, and the window must fit in the 31-day tape (ZEC and ENA: from 2026-11-21 until it is whole on 2026-12-21); beyond is an error, not a clamp. delta and cvd are in BASE units (BTC, ETH, ...), the same numbers as get_ohlcv delta; c = candle close, USD; *_usd_approx multiply each candle's delta by its close. taker_buy_ratio is 0..1. now = get_market_state's cvd block, a rolling window named in now.window. The newest candle may still be forming (partial_last=true) and is included in cvd. Descriptive: CVD states who was aggressive, not what price will do. Read-only.",
+      "description": "Cumulative volume delta (CVD) for a perpetual-futures symbol, from the consolidated trade tape of Binance, Bybit, OKX and Hyperliquid: per-candle delta (taker-buy minus taker-sell volume), its running sum and get_market_state's current reading. interval 5m, 15m, 1h (default), 4h or 1d; limit up to 200 candles back from now (default 100) OR from (RFC3339, YYYY-MM-DD or epoch ms) for every candle since then, not both; the tape holds 31 days. delta and cvd are in BASE units (BTC, ETH, ...); *_usd_approx in USD. CVD starts at 0 on the first candle returned: compare its slope, not its level, across calls. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -1033,7 +936,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           }
         },
@@ -1045,10 +948,8 @@
       "outputSchema": {
         "$defs": {
           "CoverageEntry": {
-            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
               "basis": {
-                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
                 "type": [
                   "string",
                   "null"
@@ -1099,43 +1000,35 @@
             "type": "object"
           },
           "CoverageReason": {
-            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
             "oneOf": [
               {
                 "const": "accruing",
-                "description": "Compute exists (or will) but the trailing window is still filling.",
                 "type": "string"
               },
               {
                 "const": "unavailable",
-                "description": "Source or compute not deployed yet.",
                 "type": "string"
               },
               {
                 "const": "degraded",
-                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
                 "type": "string"
               },
               {
                 "const": "stale",
-                "description": "The live source timestamp exceeds the freshness bound.",
                 "type": "string"
               },
               {
                 "const": "hourly_rebuild",
-                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
           },
           "CvdNow": {
-            "description": "get_market_state's `cvd` block as it is (its rolling `window`, delta_usd,\ntaker_buy_ratio, price_chg_pct) plus its coverage entry.",
             "properties": {
               "coverage": {
                 "$ref": "#/$defs/CoverageEntry"
               },
               "delta_usd": {
-                "description": "Signed taker notional over the window, USD: POSITIVE = net taker\nBUYING (buy − sell).",
                 "format": "double",
                 "type": [
                   "number",
@@ -1143,7 +1036,6 @@
                 ]
               },
               "price_chg_pct": {
-                "description": "Price change over the same window, PERCENT (−0.8 = fell 0.8 %).",
                 "format": "double",
                 "type": [
                   "number",
@@ -1151,7 +1043,6 @@
                 ]
               },
               "taker_buy_ratio": {
-                "description": "buy / (buy + sell), RATIO 0..1 (0.5 = balanced flow).",
                 "format": "double",
                 "type": [
                   "number",
@@ -1172,7 +1063,6 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "anchor_ms": {
-            "description": "Open of the first candle, epoch ms: `cvd` is 0 just before it.",
             "format": "int64",
             "type": [
               "integer",
@@ -1180,7 +1070,6 @@
             ]
           },
           "c": {
-            "description": "Candle close, USD.",
             "items": {
               "format": "double",
               "type": "number"
@@ -1188,13 +1077,11 @@
             "type": "array"
           },
           "count": {
-            "description": "Candles returned (fewer than asked at the tape's edge: ZEC and ENA's starts on 2026-11-21 until it is whole on 2026-12-21).",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
           },
           "cvd": {
-            "description": "Running sum of `delta` from the anchor, BASE units.",
             "items": {
               "format": "double",
               "type": [
@@ -1205,7 +1092,6 @@
             "type": "array"
           },
           "cvd_usd_approx": {
-            "description": "Running sum of `delta_usd_approx`, whole USD.",
             "items": {
               "format": "double",
               "type": [
@@ -1216,7 +1102,6 @@
             "type": "array"
           },
           "delta": {
-            "description": "Taker-buy minus taker-sell volume per candle, BASE units (= get_ohlcv delta).",
             "items": {
               "format": "double",
               "type": [
@@ -1227,7 +1112,6 @@
             "type": "array"
           },
           "delta_usd_approx": {
-            "description": "delta × c per candle, whole USD.",
             "items": {
               "format": "double",
               "type": [
@@ -1238,23 +1122,18 @@
             "type": "array"
           },
           "interval": {
-            "description": "The interval actually used.",
             "type": "string"
           },
           "now": {
-            "$ref": "#/$defs/CvdNow",
-            "description": "get_market_state's current CVD reading (a rolling window, see `now.window`)."
+            "$ref": "#/$defs/CvdNow"
           },
           "partial_last": {
-            "description": "The newest candle is still forming (it is included in `cvd`).",
             "type": "boolean"
           },
           "symbol": {
-            "description": "Uppercase symbol, e.g. `BTC`.",
             "type": "string"
           },
           "t": {
-            "description": "Candle open, epoch ms.",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -1262,7 +1141,6 @@
             "type": "array"
           },
           "taker_buy_ratio": {
-            "description": "(v + delta) / (2 v), 0..1; null when the candle has no volume.",
             "items": {
               "format": "double",
               "type": [
@@ -1297,7 +1175,7 @@
     },
     {
       "name": "get_export_link",
-      "description": "Pro. A link to a CSV file of MarketTrace's own history, to load into a spreadsheet, notebook or database when the answer is too long for a reply. Returns {url, expires_at, rows, bytes, columns}: download the url within 15 minutes (no login needed) and keep the file; every call makes a new file, 20 per account per UTC day. dataset: state_15m = the 15-minute market-state archive (from 2026-07-03), fields = dotted numeric paths of get_market_state (default every numeric field; for XRP and DOGE price.last is empty before 2026-08-19 19:15 UTC, where the archive had rounded it); ohlcv = consolidated candles from the trade tape with taker delta, interval 5m, 15m, 1h (default), 4h or 1d, closed candles only, 31 days of tape (ZEC and ENA from 2026-11-21 until 2026-12-21); liquidations = every liquidation event on Binance, Bybit and OKX, at most 31 days per file. from, and to (default now, excluded): RFC3339, YYYY-MM-DD or epoch ms. The file is UTF-8 CSV with a header row; ts_ms and ts_utc come first, an empty cell means no value, numbers carry no formatting. A file over 50 MB is refused, never cut: ask for a shorter window or fewer fields. Only MarketTrace's own archives are exported, never an exchange's long series. For a short answer in the reply use get_state_history, get_ohlcv or get_liquidations_history. Read-only.",
+      "description": "Pro. A link to a CSV file of MarketTrace's own history, for a spreadsheet, notebook or database when the answer is too long for a reply. dataset: state_15m (the 15-minute market-state archive, from 2026-07-03; fields = dotted paths, default every numeric field), ohlcv (candles with taker delta; interval 5m, 15m, 1h (default), 4h or 1d) or liquidations (events on Binance, Bybit and OKX); ohlcv and liquidations at most 31 days per file. from required, to default now. Returns {url, expires_at, rows, bytes, columns}: download within 15 minutes, no login needed. Every call makes a new file, 20 per account per UTC day; one over 50 MB is refused, never cut. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -1307,7 +1185,7 @@
           },
           "fields": {
             "default": null,
-            "description": "`state_15m` only: dotted numeric paths of the market state, e.g. `oi.usd`,\n`funding.percentile`, `depth.bid_usd.10bps`. Default: every numeric field. An array\nis canonical; one comma-separated string is also accepted.",
+            "description": "`state_15m` only: dotted numeric paths of the market state, e.g. `oi.usd`,\n`funding.percentile`, `depth.bid_usd.10bps`. Default: every numeric field.",
             "items": {
               "type": "string"
             },
@@ -1328,7 +1206,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "to": {
@@ -1350,30 +1228,25 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "bytes": {
-            "description": "Size of the file in bytes.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "columns": {
-            "description": "The header row: `ts_ms`, `ts_utc`, then one column per field.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "expires_at": {
-            "description": "When the link stops working, RFC3339 UTC.",
             "type": "string"
           },
           "rows": {
-            "description": "Data rows in the file (the header is not counted).",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "url": {
-            "description": "Where to download the CSV. No login needed; works for 15 minutes.",
             "type": "string"
           }
         },
@@ -1394,7 +1267,7 @@
     },
     {
       "name": "get_footprint_events",
-      "description": "Order-book wall events from the 1-minute footprint of a symbol, built on the consolidated book and trade tape of Binance, Bybit, OKX and Hyperliquid. Answers: \"Did a large resting order get absorbed on BTC in the last hour?\", \"Were bid walls pulled before this drop?\", \"How thin was the book this hour?\". A wall = a resting price row far larger than the book's typical row (above median + 5 MAD of row sizes). kind=absorbed: trades hit the wall for at least 5% of its peak size, it still held at least 85% of that peak at the minute's close, and price did not break through it. kind=pulled: the wall fell below half of its peak while trades covered less than 30% of the drop, it did not refill within 2 seconds, and price had come within reach of it (cancelled, not filled). Scope: only price rows that traded in that minute and lie within the nearest 60 rows per side of mid are examined, so distant or untouched walls are not reported. wall_side: bid = resting buy orders, ask = resting sell orders. Per event: t = minute open, epoch ms; price = USD, lower edge of a `bucket`-wide row; peak_usd = largest resting size seen in the minute; executed_usd = volume traded against the wall; close_usd = resting size at the minute's close (whole dollars). At most 4 events of each kind are kept per minute, the largest peaks. thin_minutes = minutes whose resting depth near mid (within 25 bps, capped at the nearest 60 rows per side) was below the 20th percentile of the previous 2 hours, per side (bid, ask, both); classified = minutes of the window classified so far (the newest 2-3 minutes are still pending). Window: from/to as RFC3339, YYYY-MM-DD or epoch ms; default the last hour; at most 24 h per call, longer is an error, not a clamp. kinds = absorbed and/or pulled (default both); min_usd filters by peak_usd; limit 1..=150 (default 50) keeps the NEWEST events, counts cover the whole window and truncated=true says the list was cut. coverage.archive_from is when recording began; the archive only grows forward, so a window before it is honestly empty. Descriptive: an event states what the book did, not what price will do. Read-only.",
+      "description": "Order-book wall events of one perpetual from the 1-minute footprint, built on the consolidated book and trade tape of Binance, Bybit, OKX and Hyperliquid. absorbed: a large resting order (a wall) was traded into, still held at the minute's close and price did not break through it; pulled: it shrank below half with little traded (cancelled, not filled). Per event: t, wall_side (bid or ask), price, peak_usd, executed_usd, close_usd; plus thin_minutes, when the book near mid was thin. Window from/to, default the last hour, at most 24 h; kinds absorbed and/or pulled; limit up to 150 (default 50), the newest kept. Descriptive: an event states what the book did, not what price will do. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -1433,7 +1306,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "to": {
@@ -1452,7 +1325,6 @@
       "outputSchema": {
         "$defs": {
           "EventCounts": {
-            "description": "Events per kind in the whole window, after the `kinds` and `min_usd`\nfilters and before `limit`.",
             "properties": {
               "absorbed": {
                 "format": "uint64",
@@ -1472,25 +1344,20 @@
             "type": "object"
           },
           "EventKind": {
-            "description": "What the book did at the wall during the minute.",
             "oneOf": [
               {
                 "const": "absorbed",
-                "description": "Trades executed against the wall and it still stood at the minute's\nclose; price did not break through it.",
                 "type": "string"
               },
               {
                 "const": "pulled",
-                "description": "The wall shrank without trades accounting for the drop and did not\nrefill (cancelled, not filled).",
                 "type": "string"
               }
             ]
           },
           "FootprintEvent": {
-            "description": "One wall event: one price row of one 1-minute candle.",
             "properties": {
               "close_usd": {
-                "description": "Resting size at the minute's close × price, whole USD.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -1498,7 +1365,6 @@
                 ]
               },
               "executed_usd": {
-                "description": "Volume traded against the wall during the minute × price, whole USD.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -1509,7 +1375,6 @@
                 "$ref": "#/$defs/EventKind"
               },
               "peak_usd": {
-                "description": "Largest resting size seen at the row during the minute × price, whole USD.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -1517,12 +1382,10 @@
                 ]
               },
               "price": {
-                "description": "Lower edge of the `bucket`-wide price row, USD.",
                 "format": "double",
                 "type": "number"
               },
               "t": {
-                "description": "Minute open, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
@@ -1539,21 +1402,17 @@
             "type": "object"
           },
           "FootprintEventsCoverage": {
-            "description": "Provenance of the archive behind the answer.",
             "properties": {
               "archive_from": {
-                "description": "Earliest classified minute in this symbol's archive, RFC3339 UTC — when\nrecording began. `null` while the archive holds no classified minute.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "partial": {
-                "description": "`true` when the archive is empty or the window starts before\n`archive_from`.",
                 "type": "boolean"
               },
               "venues": {
-                "description": "Venues whose book and trades feed the footprint.",
                 "items": {
                   "type": "string"
                 },
@@ -1567,28 +1426,23 @@
             "type": "object"
           },
           "ThinMinutes": {
-            "description": "Minutes of the window by thin-book side, plus how many were classified.",
             "properties": {
               "ask": {
-                "description": "Minutes when only the ask side near mid was thin.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "bid": {
-                "description": "Minutes when only the bid side near mid was thin.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "both": {
-                "description": "Minutes when both sides near mid were thin.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "classified": {
-                "description": "Minutes of the window the classifier has recorded so far.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -1603,16 +1457,13 @@
             "type": "object"
           },
           "WallSide": {
-            "description": "Side of the book the wall rested on.",
             "oneOf": [
               {
                 "const": "bid",
-                "description": "Resting buy orders.",
                 "type": "string"
               },
               {
                 "const": "ask",
-                "description": "Resting sell orders.",
                 "type": "string"
               }
             ]
@@ -1621,7 +1472,6 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "bucket": {
-            "description": "Price-row width of the symbol, USD.",
             "format": "double",
             "type": "number"
           },
@@ -1632,29 +1482,24 @@
             "$ref": "#/$defs/FootprintEventsCoverage"
           },
           "events": {
-            "description": "Ordered by `t`, then `kind`, then `price`; at most `limit`, the newest.",
             "items": {
               "$ref": "#/$defs/FootprintEvent"
             },
             "type": "array"
           },
           "from": {
-            "description": "Window start (inclusive, on the minute open), RFC3339 UTC.",
             "type": "string"
           },
           "symbol": {
-            "description": "Uppercase asset symbol, e.g. `BTC`.",
             "type": "string"
           },
           "thin_minutes": {
             "$ref": "#/$defs/ThinMinutes"
           },
           "to": {
-            "description": "Window end (exclusive), RFC3339 UTC.",
             "type": "string"
           },
           "truncated": {
-            "description": "`true` when the window held more events than `limit`.",
             "type": "boolean"
           }
         },
@@ -1679,12 +1524,12 @@
     },
     {
       "name": "get_funding_percentile",
-      "description": "Current perpetual funding rate for a symbol, ranked vs its own multi-year history as a percentile (0-100). Answers: \"Is BTC funding unusually high?\", \"What percentile is ETH funding at?\". Returns rate_bps (basis points, 8h-normalized, cross-venue; positive = longs pay shorts), percentile (0-100), streak_h (hours the rate has kept its sign), and the coverage (venues + history depth backing the rank). Read-only.",
+      "description": "Current perpetual funding rate for a symbol, ranked vs its own multi-year history as a percentile (0-100). Returns rate_bps (basis points, 8h-normalized, cross-venue; positive = longs pay shorts), percentile, streak_h (hours the rate has kept its sign) and coverage (venues and the history depth behind the rank). Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted, e.g. `BTCUSDT`).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           }
         },
@@ -1696,10 +1541,8 @@
       "outputSchema": {
         "$defs": {
           "CoverageEntry": {
-            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
               "basis": {
-                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
                 "type": [
                   "string",
                   "null"
@@ -1750,31 +1593,25 @@
             "type": "object"
           },
           "CoverageReason": {
-            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
             "oneOf": [
               {
                 "const": "accruing",
-                "description": "Compute exists (or will) but the trailing window is still filling.",
                 "type": "string"
               },
               {
                 "const": "unavailable",
-                "description": "Source or compute not deployed yet.",
                 "type": "string"
               },
               {
                 "const": "degraded",
-                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
                 "type": "string"
               },
               {
                 "const": "stale",
-                "description": "The live source timestamp exceeds the freshness bound.",
                 "type": "string"
               },
               {
                 "const": "hourly_rebuild",
-                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
@@ -1783,15 +1620,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "as_of": {
-            "description": "Assembly wall-time of the underlying state, RFC3339 UTC.",
             "type": "string"
           },
           "coverage": {
-            "$ref": "#/$defs/CoverageEntry",
-            "description": "Availability of the funding metric (venues, window depth, reason)."
+            "$ref": "#/$defs/CoverageEntry"
           },
           "percentile": {
-            "description": "Rank (0–100) of the current rate in its own trailing distribution.",
             "format": "uint8",
             "maximum": 255,
             "minimum": 0,
@@ -1801,7 +1635,6 @@
             ]
           },
           "rate_bps": {
-            "description": "Current cross-venue funding rate, 8h-normalized, in bps.",
             "format": "double",
             "type": [
               "number",
@@ -1809,7 +1642,6 @@
             ]
           },
           "source_age_ms": {
-            "description": "Age of that source when the state was assembled.",
             "format": "int64",
             "type": [
               "integer",
@@ -1817,7 +1649,6 @@
             ]
           },
           "source_event_ts_ms": {
-            "description": "Oldest source event backing the cross-venue value, epoch ms.",
             "format": "int64",
             "type": [
               "integer",
@@ -1825,7 +1656,6 @@
             ]
           },
           "streak_h": {
-            "description": "Same-sign streak of the rate, in hours.",
             "format": "int64",
             "type": [
               "integer",
@@ -1833,7 +1663,6 @@
             ]
           },
           "symbol": {
-            "description": "Uppercase symbol, e.g. `BTC`.",
             "type": "string"
           }
         },
@@ -1852,7 +1681,7 @@
     },
     {
       "name": "get_liquidation_cascades",
-      "description": "Pro. Liquidation cascades: bursts of forced liquidations on one coin, newest first, and what each did to the order book. A minute triggers when the five minutes ending with it hold liquidations (Binance, Bybit and OKX together) at or above the coin's threshold, $25M for BTC and ETH, $5M for every other coin, from at least two of the three exchanges; triggers 30 minutes apart or closer are one cascade, from 4 minutes before the first to the end of the last; each joins the list an hour or more after it ends. HYPE's are its Binance, Bybit and OKX liquidations. Without id: a list; symbol (default all nine), from and to filter on the start (both included; RFC3339, YYYY-MM-DD or epoch ms), limit 1-50 (default 20; more is an error). Returns n_total (matches before limit), cascades and coverage (each coin's archive start and threshold). Each cascade has whole-USD totals (long = long positions liquidated) per venue, the largest liquidation, the price move, map (what the liquidation map expected on the levels the price crossed and what was liquidated there, with its model: liqmap_model_v1 before 2026-12-01; scores of two versions do not compare) and book: the order book within 3 bps of the price on four venues against its normal, the median of the day before; drop = 1 − its lowest minute / normal; held = its lowest minute stayed at 80 % of normal or more; recovery_min = minutes from the low back to 80 % (null if not within three hours). With id (from the list): {cascade}, the same plus book_detail (the thinnest 5-second sample, recovered_ms, turn_ms = the first minute after the largest liquidation in which market orders went the other way, settled), each venue's own book, the break every 15 s (book, price, liquidations), market buys and sells per minute, the book per minute through the recovery, and rank (deeper_than = the share of the other recorded cascades whose drop was smaller). Book fields are null when the book was not recorded. Read-only. Describes what happened; not a forecast.",
+      "description": "Pro. Liquidation cascades: bursts of forced liquidations on one coin, newest first, and what each did to the order book. A cascade: liquidations of at least $25M (BTC, ETH) or $5M (other coins) within five minutes, from at least two of Binance, Bybit and OKX. Without id: a list (symbol, default all nine; from and to filter on the start; limit 1-50, default 20) with totals per venue and side, the price move, what the liquidation map expected there, and book: how far the book within 3 bps of the price fell (drop), whether it held (80 % of normal or more) and recovery_min. With id: one cascade in detail, with each venue's book, the break every 15 s, the minutes through the recovery and its rank among the others. Read-only. Describes what happened; not a forecast.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -1880,7 +1709,7 @@
             ]
           },
           "symbol": {
-            "description": "One coin: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a `USDT`\nsuffix is accepted). Default: all nine.",
+            "description": "One coin: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA. Default: all nine.",
             "type": [
               "string",
               "null"
@@ -1899,7 +1728,6 @@
       "outputSchema": {
         "$defs": {
           "LiqCascade": {
-            "description": "One cascade as the list gives it.",
             "properties": {
               "book": {
                 "anyOf": [
@@ -1909,16 +1737,13 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "What it did to the order book; null when the book was not recorded."
+                ]
               },
               "end_ms": {
-                "description": "The end of its last triggering minute, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
               "id": {
-                "description": "Pass it as `id` for this cascade's detail.",
                 "type": "string"
               },
               "largest": {
@@ -1929,11 +1754,9 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "The largest single liquidation; null when not recorded."
+                ]
               },
               "long_usd": {
-                "description": "Of it, long positions liquidated (forced sells), whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -1946,16 +1769,13 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "The liquidation map against the move; null when not scored."
+                ]
               },
               "minutes": {
-                "description": "end − start, minutes.",
                 "format": "int64",
                 "type": "integer"
               },
               "n_events": {
-                "description": "Liquidations counted.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -1968,32 +1788,26 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "The price over the cascade; null when not recorded."
+                ]
               },
               "short_usd": {
-                "description": "Short positions liquidated (forced buys), whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "start_ms": {
-                "description": "4 minutes before its first triggering minute, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
               "symbol": {
-                "description": "Uppercase symbol, e.g. `BTC`.",
                 "type": "string"
               },
               "threshold_usd": {
-                "description": "The coin's threshold when the cascade was recorded (the five-minute sum that triggers a\nminute), whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "total_usd": {
-                "description": "Liquidated in the cascade on Binance, Bybit and OKX, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2018,19 +1832,15 @@
             "type": "object"
           },
           "LiqCascadeBook": {
-            "description": "The order book within 3 bps of each venue's mid, four venues together, against its normal\n(the median of the day before, up to 30 minutes before the start).",
             "properties": {
               "drop": {
-                "description": "1 − its lowest minute (from 5 minutes before the start to 5 after the end) / normal,\n4 dp; negative = never below normal.",
                 "format": "double",
                 "type": "number"
               },
               "held": {
-                "description": "The low stayed at 80 % of normal or more.",
                 "type": "boolean"
               },
               "recovery_min": {
-                "description": "Minutes from the low back to 80 % of normal; 0 when held; null when not back within\nthree hours of the end.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -2051,19 +1861,16 @@
                 "type": "integer"
               },
               "low_usd": {
-                "description": "Its lowest minute, whole USD, and when (epoch ms).",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "normal_usd": {
-                "description": "The book's normal, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "recovered_ms": {
-                "description": "The first minute after the low at 80 % of normal or more; null when not back.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -2071,7 +1878,6 @@
                 ]
               },
               "settled": {
-                "description": "False while the book is not back and three hours have not passed: the numbers may\nstill change.",
                 "type": "boolean"
               },
               "thinnest_ms": {
@@ -2079,13 +1885,11 @@
                 "type": "integer"
               },
               "thinnest_usd": {
-                "description": "Its thinnest 5-second sample, whole USD, and when.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "turn_ms": {
-                "description": "The first minute after the largest liquidation's in which market orders went the other\nway; null when they did not.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -2104,10 +1908,8 @@
             "type": "object"
           },
           "LiqCascadeBreak": {
-            "description": "Value k of each series is at from_ms + k × step_ms.",
             "properties": {
               "book_usd": {
-                "description": "The book, whole USD; null where no sample.",
                 "items": {
                   "format": "uint64",
                   "minimum": 0,
@@ -2123,7 +1925,6 @@
                 "type": "integer"
               },
               "liq_long_usd": {
-                "description": "Long and short liquidations, whole USD.",
                 "items": {
                   "format": "uint64",
                   "minimum": 0,
@@ -2140,7 +1941,6 @@
                 "type": "array"
               },
               "price": {
-                "description": "The venues' mid; null where no sample.",
                 "items": {
                   "format": "double",
                   "type": [
@@ -2166,7 +1966,6 @@
             "type": "object"
           },
           "LiqCascadeDetail": {
-            "description": "One cascade with what it did to the order book (`id`). Every field past the list's is null\nwhen the book was not recorded.",
             "properties": {
               "book": {
                 "anyOf": [
@@ -2176,8 +1975,7 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "What it did to the order book; null when the book was not recorded."
+                ]
               },
               "book_detail": {
                 "anyOf": [
@@ -2197,11 +1995,9 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Around the break, every 15 s."
+                ]
               },
               "end_ms": {
-                "description": "The end of its last triggering minute, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
@@ -2213,11 +2009,9 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Market orders per minute over the same span."
+                ]
               },
               "id": {
-                "description": "Pass it as `id` for this cascade's detail.",
                 "type": "string"
               },
               "largest": {
@@ -2228,11 +2022,9 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "The largest single liquidation; null when not recorded."
+                ]
               },
               "long_usd": {
-                "description": "Of it, long positions liquidated (forced sells), whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2245,16 +2037,13 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "The liquidation map against the move; null when not scored."
+                ]
               },
               "minutes": {
-                "description": "end − start, minutes.",
                 "format": "int64",
                 "type": "integer"
               },
               "n_events": {
-                "description": "Liquidations counted.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2267,8 +2056,7 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "The price over the cascade; null when not recorded."
+                ]
               },
               "rank": {
                 "anyOf": [
@@ -2278,8 +2066,7 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Where its drop stands among every other cascade with a recorded book, all coins."
+                ]
               },
               "recovery": {
                 "anyOf": [
@@ -2289,32 +2076,26 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "The book per minute from 20 minutes before the start until it came back."
+                ]
               },
               "short_usd": {
-                "description": "Short positions liquidated (forced buys), whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "start_ms": {
-                "description": "4 minutes before its first triggering minute, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
               "symbol": {
-                "description": "Uppercase symbol, e.g. `BTC`.",
                 "type": "string"
               },
               "threshold_usd": {
-                "description": "The coin's threshold when the cascade was recorded (the five-minute sum that triggers a\nminute), whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "total_usd": {
-                "description": "Liquidated in the cascade on Binance, Bybit and OKX, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2327,8 +2108,7 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Each venue's own book; a venue is null when its book was not known."
+                ]
               },
               "venues_usd": {
                 "$ref": "#/$defs/LiqCascadeVenuesUsd"
@@ -2350,10 +2130,8 @@
             "type": "object"
           },
           "LiqCascadeFlow": {
-            "description": "Value k of each series is the minute from from_ms + k × step_ms.",
             "properties": {
               "buy_usd": {
-                "description": "Market buys and sells on the four venues, whole USD.",
                 "items": {
                   "format": "uint64",
                   "minimum": 0,
@@ -2366,7 +2144,6 @@
                 "type": "integer"
               },
               "incomplete": {
-                "description": "The venues whose trades the tape missed that minute.",
                 "items": {
                   "items": {
                     "type": "string"
@@ -2404,7 +2181,6 @@
                 "type": "number"
               },
               "side": {
-                "description": "`long` (a long position liquidated) or `short`.",
                 "type": "string"
               },
               "ts_ms": {
@@ -2412,7 +2188,6 @@
                 "type": "integer"
               },
               "usd": {
-                "description": "Whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2433,23 +2208,19 @@
           "LiqCascadeMap": {
             "properties": {
               "expected_usd": {
-                "description": "What the map expected on them, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "levels": {
-                "description": "Expected liquidation levels the price crossed.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "model": {
-                "description": "The model version of the score: `liqmap_model_v1` before 2026-12-01, `liqmap_model_v2`\nsince; scores of two versions do not compare.",
                 "type": "string"
               },
               "ratio": {
-                "description": "realized / expected, 4 dp; null when no level was crossed.",
                 "format": "double",
                 "type": [
                   "number",
@@ -2457,7 +2228,6 @@
                 ]
               },
               "realized_usd": {
-                "description": "What was liquidated near them, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2474,7 +2244,6 @@
           "LiqCascadePrice": {
             "properties": {
               "change": {
-                "description": "end / start − 1, 4 dp.",
                 "format": "double",
                 "type": "number"
               },
@@ -2507,12 +2276,10 @@
           "LiqCascadeRank": {
             "properties": {
               "deeper_than": {
-                "description": "The share of them whose drop was smaller, 4 dp.",
                 "format": "double",
                 "type": "number"
               },
               "n": {
-                "description": "Other cascades with a recorded book.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2527,7 +2294,6 @@
           "LiqCascadeRecovery": {
             "properties": {
               "book_usd": {
-                "description": "The book per minute, whole USD; null where no sample.",
                 "items": {
                   "format": "uint64",
                   "minimum": 0,
@@ -2635,7 +2401,6 @@
             "type": "object"
           },
           "LiqCascadeVenuesUsd": {
-            "description": "Liquidated per venue, whole USD.",
             "properties": {
               "binance": {
                 "format": "uint64",
@@ -2663,7 +2428,6 @@
           "LiqCascadesCoin": {
             "properties": {
               "archive_start_ms": {
-                "description": "Where the liquidation archive starts, epoch ms; null without one. No cascade before it\ncan be on the list.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -2674,7 +2438,6 @@
                 "type": "string"
               },
               "threshold_usd": {
-                "description": "The coin's threshold today, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2695,7 +2458,6 @@
                 "type": "array"
               },
               "rule": {
-                "description": "What makes a cascade, in one line.",
                 "type": "string"
               }
             },
@@ -2716,11 +2478,9 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "With `id`: the cascade and what it did to the order book."
+            ]
           },
           "cascades": {
-            "description": "List: newest first.",
             "items": {
               "$ref": "#/$defs/LiqCascade"
             },
@@ -2737,11 +2497,9 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "List: each coin asked about (the one named, else all nine) and the rule."
+            ]
           },
           "n_total": {
-            "description": "List: how many cascades match the filters before `limit` (more than listed = more to\nask for).",
             "format": "uint64",
             "minimum": 0,
             "type": [
@@ -2760,7 +2518,7 @@
     },
     {
       "name": "get_liquidation_map",
-      "description": "Liquidation map for one symbol: the price levels near the price where the liquidation model estimates the most leveraged positions would be liquidated, with what really was liquidated at each level during the window. Answers: \"Where are the big liquidation levels on BTC?\", \"Were longs or shorts liquidated more this week?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. window: 24h (default), 7d or 30d; 24h is free; 7d and 30d need Pro (a free account asking for them, or for a leverage layer, gets the 24h map on the ladder and a pro field: what Pro adds and the upgrade link to give the user). Returns the price, total liquidated and long_share for the window, the largest single liquidation and the largest one-minute burst, the largest expected cluster within ±5 % (cluster) and the five largest expected levels each side within ±10 % (above, below), each with level, distance (fraction of the price, negative below), side, expected_usd and realized_usd, plus coverage (where the tape starts, Hyperliquid's share of open interest, the window end). Expected levels are an estimate of the liqmap_model_v2 model from Binance, Bybit and OKX open interest, spread over leverage from 5x to 125x (most of it under 25x); realized_usd is what was actually liquidated at the level in the window (Binance, Bybit, OKX liquidation tape). Pro: leverage = 10x, 25x, 50x or 100x shows the map as if ALL open interest were at that one leverage — a scenario, not a slice of the default map; layers do not add up. A layer changes only the expected levels (cluster, above, below, sides); total_usd, long_share, the largest event and burst and realized_usd are what the window's tape printed, the same in every layer. Pro replies also carry leverage and sides: expected long liquidations below and short liquidations above the price within 2, 5 and 10 %, with skew (−1..+1, positive = more short liquidations above); other accounts get neither field. For liquidations over time use get_liquidations_history; for the last hour get_liquidations_recent. Descriptive: expected levels are a model estimate, not a forecast. Read-only.",
+      "description": "Liquidation map of one perpetual: the levels near the price where the liqmap_model_v2 model expects the most leveraged positions to be liquidated (an estimate from Binance, Bybit and OKX open interest spread over leverage from 5x to 125x), each with realized_usd, what was really liquidated there in the window. window 24h (default), 7d or 30d: 24h is free; 7d and 30d need Pro, and so do leverage 10x, 25x, 50x or 100x (all open interest at that one leverage: a scenario, layers do not add up) and sides (expected long liquidations below and short above, within 2, 5 and 10 %). For liquidations over time use get_liquidations_history; for the last hour get_liquidations_recent. Descriptive: expected levels are a model estimate, not a forecast. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -2772,7 +2530,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "window": {
@@ -2791,22 +2549,18 @@
       "outputSchema": {
         "$defs": {
           "LiqMapBurst": {
-            "description": "The largest one-minute burst of liquidations against the order book.",
             "properties": {
               "book_usd": {
-                "description": "The book depth it met, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "n": {
-                "description": "Liquidations in that minute.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "ratio": {
-                "description": "usd / book_usd, 4 dp.",
                 "format": "double",
                 "type": "number"
               },
@@ -2818,7 +2572,6 @@
                 "type": "integer"
               },
               "usd": {
-                "description": "Liquidated in that minute, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2837,7 +2590,6 @@
           "LiqMapCoverage": {
             "properties": {
               "hl_oi_share": {
-                "description": "Hyperliquid's share of open interest, 4 dp: the model reads Binance, Bybit and OKX OI.",
                 "format": "double",
                 "type": [
                   "number",
@@ -2845,7 +2597,6 @@
                 ]
               },
               "tape_from_ms": {
-                "description": "Where the liquidation tape behind `realized_usd` starts, epoch ms; null = before the window.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -2853,7 +2604,6 @@
                 ]
               },
               "updated_ms": {
-                "description": "The window's end, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               }
@@ -2864,14 +2614,12 @@
             "type": "object"
           },
           "LiqMapEvent": {
-            "description": "The largest single liquidation of the window.",
             "properties": {
               "price": {
                 "format": "double",
                 "type": "number"
               },
               "side": {
-                "description": "`long` or `short`: whose position was liquidated.",
                 "type": "string"
               },
               "ts_ms": {
@@ -2879,7 +2627,6 @@
                 "type": "integer"
               },
               "usd": {
-                "description": "Whole USD (base quantity × the venue's reference price).",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -2898,26 +2645,21 @@
             "type": "object"
           },
           "LiqMapLevel": {
-            "description": "One expected liquidation level of `get_liquidation_map`.",
             "properties": {
               "distance": {
-                "description": "(level − price) / price, 4 dp: negative below the price.",
                 "format": "double",
                 "type": "number"
               },
               "expected_usd": {
-                "description": "What the model (liqmap_model_v2) still expects to liquidate there, whole USD. An estimate.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "level": {
-                "description": "The level's price bucket, USD.",
                 "format": "double",
                 "type": "number"
               },
               "realized_usd": {
-                "description": "What really was liquidated at this level during the window, whole USD; null = nothing.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": [
@@ -2926,7 +2668,6 @@
                 ]
               },
               "side": {
-                "description": "Whose positions the model puts there: `long` (below the price) or `short` (above).",
                 "type": "string"
               }
             },
@@ -2939,28 +2680,23 @@
             "type": "object"
           },
           "LiqMapSide": {
-            "description": "Expected liquidations on each side of the price within one band (Pro).",
             "properties": {
               "band_pct": {
-                "description": "The band: levels within ±band_pct % of the price (2, 5 or 10; a band includes the\nnarrower ones).",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
               },
               "long_usd": {
-                "description": "Expected long liquidations below the price within the band, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "short_usd": {
-                "description": "Expected short liquidations above the price within the band, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "skew": {
-                "description": "(short − long) / (short + long), −1..+1, 4 dp: positive = more short liquidations\nexpected above than long ones below; null when the band holds neither.",
                 "format": "double",
                 "type": [
                   "number",
@@ -2976,22 +2712,17 @@
             "type": "object"
           },
           "ProNotice": {
-            "description": "The `pro` field of an answer that is the free part of what was asked (a Free account\nasking for a Pro window, layer or depth gets what is free, and this, instead of a refusal).",
             "properties": {
               "feature": {
-                "description": "The Pro feature asked for.",
                 "type": "string"
               },
               "message": {
-                "description": "What the answer is instead, and what to tell the user.",
                 "type": "string"
               },
               "plan_required": {
-                "description": "Always `pro`.",
                 "type": "string"
               },
               "upgrade_url": {
-                "description": "Where the user upgrades: this account's own link when there is one.",
                 "type": "string"
               }
             },
@@ -3007,21 +2738,18 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "above": {
-            "description": "The five largest expected levels above the price within +10 %, highest first.",
             "items": {
               "$ref": "#/$defs/LiqMapLevel"
             },
             "type": "array"
           },
           "below": {
-            "description": "The five largest expected levels below the price within −10 %, highest first.",
             "items": {
               "$ref": "#/$defs/LiqMapLevel"
             },
             "type": "array"
           },
           "bucket": {
-            "description": "Price bucket of the levels, USD.",
             "format": "double",
             "type": "number"
           },
@@ -3033,8 +2761,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "The largest expected level within ±5 % of the price."
+            ]
           },
           "coverage": {
             "$ref": "#/$defs/LiqMapCoverage"
@@ -3060,14 +2787,12 @@
             ]
           },
           "leverage": {
-            "description": "Pro only: the layer the expected levels come from (`ladder`, `10x`, `25x`, `50x` or\n`100x`). Absent for other accounts.",
             "type": [
               "string",
               "null"
             ]
           },
           "long_share": {
-            "description": "Share of it that was LONGS, 0..1, 4 dp; null when nothing was liquidated.",
             "format": "double",
             "type": [
               "number",
@@ -3075,7 +2800,6 @@
             ]
           },
           "price": {
-            "description": "The last price, USD.",
             "format": "double",
             "type": "number"
           },
@@ -3087,11 +2811,9 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "Present only when this answer is the free part of what was asked: what Pro would\nadd and the link to give the user."
+            ]
           },
           "sides": {
-            "description": "Pro only: expected long liquidations below and short ones above the price within 2,\n5 and 10 %, in that layer. Absent for other accounts.",
             "items": {
               "$ref": "#/$defs/LiqMapSide"
             },
@@ -3101,22 +2823,18 @@
             ]
           },
           "step_ms": {
-            "description": "The model's time step, ms.",
             "format": "int64",
             "type": "integer"
           },
           "symbol": {
-            "description": "Uppercase symbol, e.g. `BTC`.",
             "type": "string"
           },
           "total_usd": {
-            "description": "Liquidated in the window, whole USD.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "window": {
-            "description": "`24h`, `7d` or `30d`.",
             "type": "string"
           }
         },
@@ -3141,7 +2859,7 @@
     },
     {
       "name": "get_liquidations_history",
-      "description": "Pro. Liquidation history for one symbol in time buckets: long and short liquidated USD and counts per bucket across Binance, Bybit and OKX (Hyperliquid has no liquidation feed here). Answers: \"How much was liquidated on ETH each hour last week?\", \"When were BTC shorts squeezed in October?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. Any window up to 31 days inside the archive (it starts in September 2026 and keeps 365 days): from, optional to (default now); a wider window is an error, never cut. bucket: 5m, 15m, 1h, 4h or 1d, at most 1000 buckets per call (31 days by 1h = 744); more is an error naming a bucket that fits. Optional exchanges (binance, bybit, okx) and min_usd (smallest single liquidation counted). Returns t0_ms (start of the first bucket, epoch ms) and parallel arrays i (bucket index: bucket k starts at t0_ms + i[k] × bucket), long_usd, short_usd (whole USD; long = long positions liquidated), long_n, short_n holding only the buckets with liquidations, plus coverage (where the archive starts for the symbol, the window, how much of it the archive covers, the venues). USD values are base quantity times each venue's reference price; Bybit and OKX publish bankruptcy prices, so theirs are estimates. For the latest hour use get_liquidations_recent; for liquidation levels get_liquidation_map. Read-only.",
+      "description": "Pro. Liquidations of one perpetual in time buckets: long and short liquidated USD and counts per bucket on Binance, Bybit and OKX (Hyperliquid has no liquidation feed here). from (required) and to (default now): up to 31 days per call inside the archive (from September 2026, kept 365 days). bucket 5m, 15m, 1h, 4h or 1d, at most 1000 buckets. Optional exchanges and min_usd. Returns t0_ms and parallel arrays i (bucket k starts at t0_ms + i[k] × bucket), long_usd, short_usd, long_n, short_n, only for buckets with liquidations. For the last hour use get_liquidations_recent; for levels get_liquidation_map. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -3172,7 +2890,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "to": {
@@ -3195,7 +2913,6 @@
           "LiqHistoryCoverage": {
             "properties": {
               "archive_start_ms": {
-                "description": "00:00 UTC of the first archived day for this symbol, epoch ms; null = nothing archived.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -3203,24 +2920,20 @@
                 ]
               },
               "covered_from_ms": {
-                "description": "Where the archive really covers it: max(from_ms, archive_start_ms).",
                 "format": "int64",
                 "type": "integer"
               },
               "exchanges": {
-                "description": "Venues counted.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "from_ms": {
-                "description": "The window asked for, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
               "partial": {
-                "description": "True when the window starts before the archive does.",
                 "type": "boolean"
               },
               "to_ms": {
@@ -3241,14 +2954,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "bucket": {
-            "description": "`5m`, `15m`, `1h`, `4h` or `1d`.",
             "type": "string"
           },
           "coverage": {
             "$ref": "#/$defs/LiqHistoryCoverage"
           },
           "i": {
-            "description": "Bucket index from `t0_ms`: bucket k starts at t0_ms + i[k] × the bucket length.\nIndices instead of timestamps keep 31 days by 1h inside 40 KB on the wire.",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -3263,7 +2974,6 @@
             "type": "array"
           },
           "long_usd": {
-            "description": "LONG positions liquidated, whole USD.",
             "items": {
               "format": "uint64",
               "minimum": 0,
@@ -3279,7 +2989,6 @@
             "type": "array"
           },
           "short_usd": {
-            "description": "SHORT positions liquidated, whole USD.",
             "items": {
               "format": "uint64",
               "minimum": 0,
@@ -3288,11 +2997,9 @@
             "type": "array"
           },
           "symbol": {
-            "description": "Uppercase symbol, e.g. `BTC`.",
             "type": "string"
           },
           "t0_ms": {
-            "description": "Start of the window's first bucket, epoch ms (on the epoch grid of `bucket`).",
             "format": "int64",
             "type": "integer"
           }
@@ -3318,12 +3025,12 @@
     },
     {
       "name": "get_liquidations_recent",
-      "description": "Recent cross-exchange liquidation notional estimates for a symbol. Answers: \"How much got liquidated on ETH in the last hour?\", \"Mostly longs or shorts?\". Covers Binance, Bybit, OKX (not Hyperliquid). USD values are base quantity multiplied by each venue's source reference price; Bybit/OKX expose bankruptcy price, so these are estimates rather than execution notionals. Returns whole-dollar estimates, long_ratio (0..1 share of LONGS liquidated), notional_semantics, and event count for the window (window_s, default 3600, max 86400). Read-only.",
+      "description": "Liquidations of one perpetual over a recent window on Binance, Bybit and OKX (not Hyperliquid): long and short USD, long_ratio (0..1 share of LONGS liquidated) and the event count; window_s default 3600, max 86400. USD = base quantity × each venue's reference price; Bybit and OKX publish bankruptcy prices, so theirs are estimates. For days or weeks in buckets use get_liquidations_history (Pro). Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "window_s": {
@@ -3344,11 +3051,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "as_of": {
-            "description": "Upstream read time, RFC3339 UTC.",
             "type": "string"
           },
           "long_ratio": {
-            "description": "Share of LONGS liquidated, RATIO 0..1 (0.71 = 71 % longs). `null` when\nthe window had zero notional.",
             "format": "double",
             "type": [
               "number",
@@ -3356,36 +3061,29 @@
             ]
           },
           "long_usd": {
-            "description": "Liquidated LONG notional, USD (whole dollars).",
             "format": "double",
             "type": "number"
           },
           "n_events": {
-            "description": "Number of liquidation events in the window.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "notional_semantics": {
-            "description": "These are estimates (`base qty × source reference price`), not exchange-\nreported execution notionals. Bybit/OKX publish bankruptcy prices.",
             "type": "string"
           },
           "short_usd": {
-            "description": "Liquidated SHORT notional, USD (whole dollars).",
             "format": "double",
             "type": "number"
           },
           "symbol": {
-            "description": "Uppercase symbol, e.g. `BTC`.",
             "type": "string"
           },
           "usd_total": {
-            "description": "Total liquidated notional in the window, USD (whole dollars).",
             "format": "double",
             "type": "number"
           },
           "window_s": {
-            "description": "The window actually used, seconds (upstream clamps to at most 86400).",
             "format": "int64",
             "type": "integer"
           }
@@ -3410,12 +3108,12 @@
     },
     {
       "name": "get_market_state",
-      "description": "Single normalized perpetual-futures microstructure snapshot for one crypto symbol (funding, open interest (OI), volume, cumulative volume delta (CVD), order-book imbalance, liquidations, basis), aggregated across Binance, Bybit, OKX and Hyperliquid. Answers: \"What's the market state for BTC?\", \"Is ETH positioning stretched?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. Returns funding+2y-percentile, OI, volume, CVD aggression, order-book imbalance, recent liquidation pressure, basis, and key drivers. Scales: *_ratio fields are 0..1, percentiles are 0-100, rel.* are multipliers of the trailing median (1.4 = 140%), obi.skew is -1..+1 (positive = bid-heavy), cvd.delta_usd positive = net taker buying, basis_bps positive = perp above spot index. Every metric carries a coverage entry (venues, window depth, partial reason) — weight confidence by it. Read-only, ~30s fresh. Use first for market context; for the historical base rate of a condition you observe here (e.g. funding percentile ≥ 90), follow with get_conditional_outcomes. Pro accounts also get history_check: that call already filled in for the funding-percentile band the live reading sits in (pass its args as they are); other accounts get no such field. For OI alone or its history use get_open_interest; for CVD over time use get_cvd. For volume-profile levels (POC, value area, naked POCs) use get_volume_profile; for large aggressive orders use get_big_trades. For absorbed or pulled order-book walls use get_footprint_events. For stacked buy or sell imbalances in the footprint use get_stacked_imbalances. For liquidation levels near the price use get_liquidation_map; for liquidations over days in time buckets use get_liquidations_history.",
+      "description": "Snapshot of one perpetual across Binance, Bybit, OKX and Hyperliquid, ~30 s fresh: funding with its multi-year percentile, open interest (OI), volume, cumulative volume delta (CVD), order-book imbalance, recent liquidations, basis and drivers. Start here. Scales: *_ratio 0..1, percentiles 0-100, rel.* = multiple of the trailing median (1.4 = 140%), obi.skew -1..+1 (positive = bid-heavy), cvd.delta_usd positive = net taker buying, basis_bps positive = perp above spot. Each metric has a coverage entry: weight confidence by it. For OI alone or its history use get_open_interest; for CVD over time use get_cvd. Next: get_conditional_outcomes (what followed such a reading), get_liquidation_map (liquidation levels), get_liquidations_history (Pro, liquidations over days). Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted, e.g. `BTCUSDT`).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           }
         },
@@ -3427,14 +3125,11 @@
       "outputSchema": {
         "$defs": {
           "Calendar": {
-            "description": "Regime-relevant clock: funding settlements + option expiry. These are the\nscheduled events that break microstructure regimes.",
             "properties": {
               "funding_next": {
-                "$ref": "#/$defs/FundingNext",
-                "description": "Next funding settlement per venue (Binance live from the venue; others\nrule-based: 8h at 00/08/16 UTC, Hyperliquid hourly)."
+                "$ref": "#/$defs/FundingNext"
               },
               "next_option_expiry": {
-                "description": "Next Deribit option expiry (daily 08:00 UTC; monthlies/quarterlies are\nthe last Friday — the large ones), RFC3339 UTC.",
                 "type": [
                   "string",
                   "null"
@@ -3447,7 +3142,6 @@
             "type": "object"
           },
           "Coverage": {
-            "description": "Per-metric data-availability descriptor (hybrid model: clean values + this block).",
             "properties": {
               "basis": {
                 "$ref": "#/$defs/CoverageEntry"
@@ -3511,10 +3205,8 @@
             "type": "object"
           },
           "CoverageEntry": {
-            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
               "basis": {
-                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
                 "type": [
                   "string",
                   "null"
@@ -3565,40 +3257,32 @@
             "type": "object"
           },
           "CoverageReason": {
-            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
             "oneOf": [
               {
                 "const": "accruing",
-                "description": "Compute exists (or will) but the trailing window is still filling.",
                 "type": "string"
               },
               {
                 "const": "unavailable",
-                "description": "Source or compute not deployed yet.",
                 "type": "string"
               },
               {
                 "const": "degraded",
-                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
                 "type": "string"
               },
               {
                 "const": "stale",
-                "description": "The live source timestamp exceeds the freshness bound.",
                 "type": "string"
               },
               {
                 "const": "hourly_rebuild",
-                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
           },
           "Cvd": {
-            "description": "Cumulative volume delta over a rolling window (`30m` or `2h`).",
             "properties": {
               "delta_usd": {
-                "description": "Signed taker notional over the window, USD: POSITIVE = net taker\nBUYING (buy − sell).",
                 "format": "double",
                 "type": [
                   "number",
@@ -3606,7 +3290,6 @@
                 ]
               },
               "price_chg_pct": {
-                "description": "Price change over the same window, PERCENT (−0.8 = fell 0.8 %).",
                 "format": "double",
                 "type": [
                   "number",
@@ -3614,7 +3297,6 @@
                 ]
               },
               "taker_buy_ratio": {
-                "description": "buy / (buy + sell), RATIO 0..1 (0.5 = balanced flow).",
                 "format": "double",
                 "type": [
                   "number",
@@ -3631,18 +3313,14 @@
             "type": "object"
           },
           "Depth": {
-            "description": "Order-book depth near the touch, from the four venues' own books.",
             "properties": {
               "ask_usd": {
-                "$ref": "#/$defs/DepthBands",
-                "description": "Ask-side resting USD by distance band."
+                "$ref": "#/$defs/DepthBands"
               },
               "bid_usd": {
-                "$ref": "#/$defs/DepthBands",
-                "description": "Bid-side resting USD by distance band."
+                "$ref": "#/$defs/DepthBands"
               },
               "spread_bps": {
-                "description": "TIGHTEST single-venue spread, bps — executable on that venue, never\nnegative. (A consolidated cross-venue \"spread\" can cross and is not\ntradeable; venue dislocation lives in `venues.*.mid_div_bps`.)",
                 "format": "double",
                 "type": [
                   "number",
@@ -3650,8 +3328,7 @@
                 ]
               },
               "visibility": {
-                "$ref": "#/$defs/DepthVisibility",
-                "description": "Where each side's visibility ends (both bounds in BPS from mid)."
+                "$ref": "#/$defs/DepthVisibility"
               }
             },
             "required": [
@@ -3662,10 +3339,8 @@
             "type": "object"
           },
           "DepthBands": {
-            "description": "Resting depth (USD notional) within N bps of the consensus mid, one side —\nsummed across the four venues' books. Bounded by each venue's visible\ntop-200 levels: a band BEYOND this side's `visibility.visible_to_bps` is a\nLOWER BOUND, not a measurement — do not compare bid vs ask at a band\neither side has outgrown (check both sides' `visible_to_bps` first).",
             "properties": {
               "10bps": {
-                "description": "Sum within ±10 bps of mid, USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3673,7 +3348,6 @@
                 ]
               },
               "25bps": {
-                "description": "Sum within ±25 bps of mid, USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3681,7 +3355,6 @@
                 ]
               },
               "50bps": {
-                "description": "Sum within ±50 bps of mid, USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3692,7 +3365,6 @@
             "type": "object"
           },
           "DepthVisibility": {
-            "description": "Per-side visibility of the summed books. Each venue serves its top-200\nlevels; dense books end nearer the mid than sparse ones, so between the\ntwo bounds sums are FLOORS (some venues still contribute, some ended).",
             "properties": {
               "ask": {
                 "$ref": "#/$defs/SideVisibility"
@@ -3708,16 +3380,13 @@
             "type": "object"
           },
           "Feed": {
-            "description": "Feed self-description — the staleness beacon. MCP clients cache tools/list\n(names/descriptions/schemas) while response DATA flows live, so an agent\nholding an old catalog still sees this block.",
             "properties": {
               "tools": {
-                "description": "Number of tools this server currently exposes. If it exceeds the tools\nyour client offers, your connector's cached catalog is STALE — tell the\nuser to reconnect the connector to unlock the newer tools.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
               },
               "version": {
-                "description": "Published contract/registry version of the server answering you.",
                 "type": "string"
               }
             },
@@ -3728,11 +3397,9 @@
             "type": "object"
           },
           "Funding": {
-            "description": "OI-informed cross-venue funding. `rate_bps` is the 8h-normalized rate ×1e4.",
             "properties": {
               "percentile": {
                 "default": null,
-                "description": "Rank (0-100) of the current rate in its own trailing distribution.",
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 0,
@@ -3751,7 +3418,6 @@
               },
               "source_age_ms": {
                 "default": null,
-                "description": "Age of that oldest source at assembly time.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -3760,7 +3426,6 @@
               },
               "source_event_ts_ms": {
                 "default": null,
-                "description": "Oldest source event backing the cross-venue value, epoch ms.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -3769,7 +3434,6 @@
               },
               "streak_h": {
                 "default": null,
-                "description": "Same-sign streak of the headline rate, in hours.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -3780,7 +3444,6 @@
             "type": "object"
           },
           "FundingNext": {
-            "description": "Per-venue next funding settlement times, RFC3339 UTC.",
             "properties": {
               "binance": {
                 "type": [
@@ -3810,18 +3473,14 @@
             "type": "object"
           },
           "HistoryCheck": {
-            "description": "One follow-up call, already filled in.",
             "properties": {
               "args": {
-                "$ref": "#/$defs/HistoryCheckArgs",
-                "description": "Its arguments."
+                "$ref": "#/$defs/HistoryCheckArgs"
               },
               "question": {
-                "description": "The question the call answers, in words.",
                 "type": "string"
               },
               "tool": {
-                "description": "The tool to call: get_conditional_outcomes.",
                 "type": "string"
               }
             },
@@ -3833,7 +3492,6 @@
             "type": "object"
           },
           "HistoryCheckArgs": {
-            "description": "get_conditional_outcomes arguments for one funding-percentile band. Both\nbounds are inclusive; a tail band has one bound only.",
             "properties": {
               "funding_pct_gte": {
                 "format": "uint8",
@@ -3863,10 +3521,8 @@
             "type": "object"
           },
           "Liq": {
-            "description": "Recent liquidation notional estimates (Binance/Bybit/OKX; not\nHyperliquid). USD is base quantity × source reference price; Bybit/OKX use\nbankruptcy price, so this is not an execution-notional field.",
             "properties": {
               "long_ratio": {
-                "description": "Share of LONGS liquidated, RATIO 0..1 (0.71 = 71 % longs).",
                 "format": "double",
                 "type": [
                   "number",
@@ -3877,7 +3533,6 @@
                 "$ref": "#/$defs/PercentileWindows"
               },
               "usd_1h": {
-                "description": "Estimated USD notional over the last hour.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3891,10 +3546,8 @@
             "type": "object"
           },
           "Obi": {
-            "description": "Order-book imbalance, flow-weighted cross-venue.",
             "properties": {
               "skew": {
-                "description": "(bid − ask) / (bid + ask) ∈ [−1, +1]; POSITIVE = bid-heavy book.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3905,10 +3558,8 @@
             "type": "object"
           },
           "Oi": {
-            "description": "Open interest. `usd` is cross-venue notional; `rel` keys match the\n`coverage.\"oi.rel\"` entry.",
             "properties": {
               "chg_1h_pct": {
-                "description": "% change over the last hour of open interest COUNTED IN COINS, all four\nvenues (not USD: a USD change mostly repeats the price). Null when the\nhour's reading is missing or over 15 min old (`coverage.oi` says why).\nSign vs price sign gives the 4-quadrant read: OI↑+price↑ = new longs,\nOI↑+price↓ = new shorts, OI↓ = position closing.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3932,10 +3583,8 @@
             "type": "object"
           },
           "PercentileWindows": {
-            "description": "Percentile ranks (0–100) of the current value in its trailing windows;\nkeys match the `coverage.\"liq.percentile\"` entry.",
             "properties": {
               "1m": {
-                "description": "Rank in the trailing 1-month distribution, 0–100.",
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 0,
@@ -3945,7 +3594,6 @@
                 ]
               },
               "1w": {
-                "description": "Rank in the trailing 1-week distribution, 0–100.",
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 0,
@@ -3958,10 +3606,8 @@
             "type": "object"
           },
           "Price": {
-            "description": "Consolidated cross-exchange price context (equal-weight venue mids).",
             "properties": {
               "atr_1h_pct": {
-                "description": "ATR(14) on 1 h bars BUILT FROM 1-MIN CONSOLIDATED MIDS (intraminute\nwicks excluded — slightly understates true range; use `get_ohlcv` for\nexact candles), as % of `last`.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3969,7 +3615,6 @@
                 ]
               },
               "chg_1h_pct": {
-                "description": "% change vs 1 h ago (consolidated 1-min mids; −0.8 = fell 0.8 %).",
                 "format": "double",
                 "type": [
                   "number",
@@ -3977,7 +3622,6 @@
                 ]
               },
               "chg_24h_pct": {
-                "description": "% change vs 24 h ago.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3985,7 +3629,6 @@
                 ]
               },
               "chg_4h_pct": {
-                "description": "% change vs 4 h ago.",
                 "format": "double",
                 "type": [
                   "number",
@@ -3993,7 +3636,6 @@
                 ]
               },
               "last": {
-                "description": "Cross-venue consolidated price, USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -4001,7 +3643,6 @@
                 ]
               },
               "rv_24h_pct": {
-                "description": "Realized volatility: stdev of 5-min log returns over 24 h, ANNUALIZED, %.",
                 "format": "double",
                 "type": [
                   "number",
@@ -4012,10 +3653,8 @@
             "type": "object"
           },
           "RelWindows": {
-            "description": "Rel-to-median multipliers per trailing window (`1.4` = 140 % of the\nwindow's hourly median — a MULTIPLIER, not a percent).",
             "properties": {
               "1d": {
-                "description": "Current vs the trailing 1-day hourly median (multiplier, ×).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4023,7 +3662,6 @@
                 ]
               },
               "1m": {
-                "description": "Current vs the trailing 1-month hourly median (multiplier, ×).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4031,7 +3669,6 @@
                 ]
               },
               "1w": {
-                "description": "Current vs the trailing 1-week hourly median (multiplier, ×).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4042,10 +3679,8 @@
             "type": "object"
           },
           "SideVisibility": {
-            "description": "One side's visibility bounds, bps from the consensus mid.",
             "properties": {
               "complete_to_bps": {
-                "description": "Up to here EVERY fresh venue's book contributes → band sums at or\nbelow this are complete totals, bps.",
                 "format": "double",
                 "type": [
                   "number",
@@ -4053,7 +3688,6 @@
                 ]
               },
               "visible_to_bps": {
-                "description": "Beyond here NO venue shows anything (the deepest visible level) →\nband sums past this cannot grow: equal bands mean \"ran out of book\",\nnot equal liquidity, bps.",
                 "format": "double",
                 "type": [
                   "number",
@@ -4064,10 +3698,8 @@
             "type": "object"
           },
           "VenueSlice": {
-            "description": "One venue's slice of the cross-exchange picture — divergence across venues\nis itself a signal the aggregates deliberately smooth away.",
             "properties": {
               "cvd_30m_usd": {
-                "description": "30-min CVD, USD (positive = net taker buying on this venue).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4075,7 +3707,6 @@
                 ]
               },
               "funding_bps": {
-                "description": "Latest funding rate, 8h-normalized, bps (positive = longs pay shorts).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4083,7 +3714,6 @@
                 ]
               },
               "mid_div_bps": {
-                "description": "This venue's mid vs the consolidated mid, bps (positive = trades rich).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4091,7 +3721,6 @@
                 ]
               },
               "obi": {
-                "description": "Order-book imbalance, −1..+1 (positive = bid-heavy).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4099,7 +3728,6 @@
                 ]
               },
               "oi_usd": {
-                "description": "Open interest, USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -4110,7 +3738,6 @@
             "type": "object"
           },
           "Venues": {
-            "description": "Per-venue slices (fields null where a venue lacks the metric — e.g. no\nHyperliquid entry in a Binance-only series).",
             "properties": {
               "binance": {
                 "$ref": "#/$defs/VenueSlice"
@@ -4134,7 +3761,6 @@
             "type": "object"
           },
           "Volume": {
-            "description": "24h taker notional + rel-to-median multipliers (`coverage.\"volume.rel\"`).",
             "properties": {
               "rel": {
                 "$ref": "#/$defs/RelWindows"
@@ -4156,17 +3782,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "age_seconds": {
-            "description": "Worst-case age (seconds) across the live sources that fed the non-null live fields.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "as_of": {
-            "description": "Assembly wall-time, RFC3339 UTC.",
             "type": "string"
           },
           "basis_bps": {
-            "description": "Perp-vs-spot basis in bps: POSITIVE = perp trades ABOVE the spot\nindex ((mark − index) / index × 1e4).",
             "format": "double",
             "type": [
               "number",
@@ -4186,15 +3809,13 @@
             "$ref": "#/$defs/Depth"
           },
           "drivers": {
-            "description": "Fact-strings for fields that have data; no verdict.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "feed": {
-            "$ref": "#/$defs/Feed",
-            "description": "Server self-description: compare `feed.tools` with the tools you can\ncall — fewer on your side means a stale connector catalog (reconnect)."
+            "$ref": "#/$defs/Feed"
           },
           "funding": {
             "$ref": "#/$defs/Funding"
@@ -4207,8 +3828,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "A ready get_conditional_outcomes call for the band the live funding\npercentile sits in: pass `args` as they are. It answers what followed\nsuch readings in this feed's history; it predicts nothing. Pro only\n(feature `mcp.market_state.history_check`): the key is absent for Free\nand unknown plans, and when there is no funding percentile."
+            ]
           },
           "liq": {
             "$ref": "#/$defs/Liq"
@@ -4223,14 +3843,12 @@
             "$ref": "#/$defs/Price"
           },
           "stale_venues": {
-            "description": "Venues currently degraded / dropped from consensus this cycle.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "symbol": {
-            "description": "Uppercase asset symbol, e.g. `BTC`.",
             "type": "string"
           },
           "venues": {
@@ -4269,7 +3887,7 @@
     },
     {
       "name": "get_ohlcv",
-      "description": "Consolidated cross-exchange OHLCV candles for a symbol (all four venues' trades merged onto one timeline). Answers: \"Show me BTC 1h candles\", \"What's the 24h range?\". Use for stop placement, position sizing (ATR), R:R and realized-volatility math — the exact-candle complement to get_market_state's approximate price block. Intervals: 5m, 15m, 1h, 4h, 1d (default 1h); limit 1..=200 candles (default 100), oldest first. The consolidated tape holds 31 days, so limit × interval must fit inside it: 1d ≤ 31, 4h ≤ 186, 1h and finer reach the full 200 — beyond that is an error, not a clamp. ZEC and ENA's tape starts on 2026-11-21 until it is whole on 2026-12-21, so before then their longer windows return fewer candles than asked — count what comes back. The NEWEST candle may be partial:true (bucket still forming) — exclude it from ATR/RV math. Fields: t = bucket open epoch ms, o/h/l/c = USD, v = traded volume in BASE units (BTC, ETH, ...), NOT USD — multiply by price for approximate notional. delta = taker-buy minus taker-sell volume inside the candle, BASE units like v (positive = net aggressive buying); the running sum of delta over the returned candles is the CVD of that window. get_cvd returns this running sum ready-made. Read-only.",
+      "description": "Candles of one perpetual from all four venues' trades on one timeline (Binance, Bybit, OKX, Hyperliquid). interval 5m, 15m, 1h (default), 4h or 1d; limit up to 200 (default 100), oldest first. The tape holds 31 days: 1d ≤ 31 candles, 4h ≤ 186, beyond that is an error. ZEC and ENA's tape starts on 2026-11-21 until it is whole on 2026-12-21: their longer windows return fewer candles than asked. t = open time (epoch ms), o/h/l/c in USD, v and delta in BASE units (BTC, ETH, ...), not USD; delta = taker buy minus taker sell volume (positive = net aggressive buying). The newest candle can be partial:true (still forming). The running sum of delta is the CVD; get_cvd returns this running sum ready-made. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -4290,7 +3908,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           }
         },
@@ -4302,14 +3920,12 @@
       "outputSchema": {
         "$defs": {
           "Candle": {
-            "description": "One OHLCV candle (consolidated cross-exchange trades, all four venues on\none timeline).",
             "properties": {
               "c": {
                 "format": "double",
                 "type": "number"
               },
               "delta": {
-                "description": "Taker-buy minus taker-sell volume in the bucket, BASE units like `v`\n(positive = net aggressive buying). `null` when the upstream candle\ncarries no `delta` — never omitted.",
                 "format": "double",
                 "type": [
                   "number",
@@ -4330,16 +3946,13 @@
               },
               "partial": {
                 "default": false,
-                "description": "`true` when the bucket is STILL FORMING (its close time is in the\nfuture): o/h/l/c/v cover only part of the interval. EXCLUDE partial\ncandles from ATR/RV/average-volume math — a 1-minute-old hourly bar\notherwise crushes the last sample.",
                 "type": "boolean"
               },
               "t": {
-                "description": "Bucket open time, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
               "v": {
-                "description": "Traded volume in the bucket, BASE units (BTC, ETH, …) — NOT USD.",
                 "format": "double",
                 "type": "number"
               }
@@ -4359,24 +3972,20 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "candles": {
-            "description": "Oldest→newest.",
             "items": {
               "$ref": "#/$defs/Candle"
             },
             "type": "array"
           },
           "count": {
-            "description": "Number of candles returned (may be fewer than `limit` at history edges).",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
           },
           "interval": {
-            "description": "The interval actually used.",
             "type": "string"
           },
           "symbol": {
-            "description": "Uppercase symbol, e.g. `BTC`.",
             "type": "string"
           }
         },
@@ -4396,7 +4005,7 @@
     },
     {
       "name": "get_open_interest",
-      "description": "Open interest (OI) for a perpetual-futures symbol, aggregated across Binance, Bybit, OKX and Hyperliquid: the current total in USD, its 1h change counted in coins (%) and the split per venue. Pass `from` to add the OI time series from the 15-minute state archive. Answers: \"What's BTC open interest?\", \"How did ETH OI build over the last 3 days?\", \"Which venue holds the most SOL OI?\". Same numbers as get_market_state (oi.*, venues.<venue>.oi_usd) and get_state_history (oi.usd); the snapshot is ~30 s fresh. oi.rel.* are multiples of the trailing 1d/1w/1m median (1.4 = 140%). The archive is young (it starts 2026-07-03); null in a series is an honest hole, not zero. The history has get_state_history's depth: the last 31 days on Free (an older from is read from 31 days back, with a pro field), the whole archive on Pro. from/to accept RFC3339, YYYY-MM-DD or epoch ms; max_points 1..=1000 (default 200); by_venue adds per-venue series. History parameters without `from` are an error. OI counts open contracts, not their direction. Descriptive, read-only.",
+      "description": "Open interest (OI) for a perpetual-futures symbol, aggregated across Binance, Bybit, OKX and Hyperliquid: the total in USD, its 1h change counted in coins (%) and the split per venue; the snapshot is ~30 s fresh. Add from (RFC3339, YYYY-MM-DD or epoch ms) for its history from the 15-minute state archive: Free reads the last 31 days, Pro the whole archive (from 2026-07-03); to, max_points (default 200) and by_venue (one series per venue) need from. oi.rel.* are multiples of the trailing median (1.4 = 140%). OI counts open contracts, not their direction. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -4408,7 +4017,7 @@
             ]
           },
           "from": {
-            "description": "History start: RFC3339 (`2026-11-10T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight) or epoch milliseconds. Without it the tool returns only the\ncurrent snapshot; with it, `history` from the 15-minute state archive\n(Free: the last 31 days, an older `from` is read from 31 days back with a\n`pro` field; Pro: back to 2026-07-03).",
+            "description": "History start: RFC3339, `YYYY-MM-DD` (UTC midnight) or epoch ms. Without it\nthe tool returns only the current snapshot; with it, `history` from the\n15-minute state archive.",
             "type": [
               "string",
               "null"
@@ -4424,7 +4033,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "to": {
@@ -4443,10 +4052,8 @@
       "outputSchema": {
         "$defs": {
           "CoverageEntry": {
-            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
               "basis": {
-                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
                 "type": [
                   "string",
                   "null"
@@ -4497,54 +4104,44 @@
             "type": "object"
           },
           "CoverageReason": {
-            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
             "oneOf": [
               {
                 "const": "accruing",
-                "description": "Compute exists (or will) but the trailing window is still filling.",
                 "type": "string"
               },
               {
                 "const": "unavailable",
-                "description": "Source or compute not deployed yet.",
                 "type": "string"
               },
               {
                 "const": "degraded",
-                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
                 "type": "string"
               },
               {
                 "const": "stale",
-                "description": "The live source timestamp exceeds the freshness bound.",
                 "type": "string"
               },
               {
                 "const": "hourly_rebuild",
-                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
           },
           "HistoryCoverage": {
-            "description": "Provenance of the archive behind a history answer.",
             "properties": {
               "archive_from": {
-                "description": "First archived tick, RFC3339 UTC — `null` only while the archive is\ncompletely empty.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "archive_to": {
-                "description": "Last archived tick, RFC3339 UTC.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "step_minutes_nominal": {
-                "description": "Writer cadence between rows, minutes (15; holes possible).",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -4556,7 +4153,6 @@
             "type": "object"
           },
           "OiCoverage": {
-            "description": "The coverage entries of get_market_state that back these numbers, copied.",
             "properties": {
               "oi": {
                 "$ref": "#/$defs/CoverageEntry"
@@ -4576,13 +4172,11 @@
             "type": "object"
           },
           "OiHistory": {
-            "description": "get_state_history's answer for `oi.usd` (and the venue paths), renamed.",
             "properties": {
               "coverage": {
                 "$ref": "#/$defs/HistoryCoverage"
               },
               "from": {
-                "description": "Bounds actually served, RFC3339 UTC.",
                 "type": "string"
               },
               "n_available": {
@@ -4596,13 +4190,11 @@
                 "type": "integer"
               },
               "stride": {
-                "description": "How many 15-min archive rows each point skips.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
               },
               "t": {
-                "description": "Epoch ms, ascending.",
                 "items": {
                   "format": "int64",
                   "type": "integer"
@@ -4613,7 +4205,6 @@
                 "type": "string"
               },
               "usd": {
-                "description": "Cross-venue OI, USD, aligned with `t`; null = an honest hole in the archive.",
                 "items": {
                   "format": "double",
                   "type": [
@@ -4631,8 +4222,7 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Only with `by_venue=true`."
+                ]
               }
             },
             "required": [
@@ -4648,10 +4238,8 @@
             "type": "object"
           },
           "OiSnapshot": {
-            "description": "get_market_state's `oi` block as it is (every field, `rel` included) plus\nthe per-venue split.",
             "properties": {
               "chg_1h_pct": {
-                "description": "% change over the last hour of open interest COUNTED IN COINS, all four\nvenues (not USD: a USD change mostly repeats the price). Null when the\nhour's reading is missing or over 15 min old (`coverage.oi` says why).\nSign vs price sign gives the 4-quadrant read: OI↑+price↑ = new longs,\nOI↑+price↓ = new shorts, OI↓ = position closing.",
                 "format": "double",
                 "type": [
                   "number",
@@ -4679,10 +4267,8 @@
             "type": "object"
           },
           "OiVenue": {
-            "description": "One venue's OI in the snapshot.",
             "properties": {
               "usd": {
-                "description": "Open interest on this venue, USD (= get_market_state venues.<venue>.oi_usd).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4693,7 +4279,6 @@
             "type": "object"
           },
           "OiVenueSeries": {
-            "description": "Per-venue OI series, aligned with `history.t`.",
             "properties": {
               "binance": {
                 "items": {
@@ -4768,22 +4353,17 @@
             "type": "object"
           },
           "ProNotice": {
-            "description": "The `pro` field of an answer that is the free part of what was asked (a Free account\nasking for a Pro window, layer or depth gets what is free, and this, instead of a refusal).",
             "properties": {
               "feature": {
-                "description": "The Pro feature asked for.",
                 "type": "string"
               },
               "message": {
-                "description": "What the answer is instead, and what to tell the user.",
                 "type": "string"
               },
               "plan_required": {
-                "description": "Always `pro`.",
                 "type": "string"
               },
               "upgrade_url": {
-                "description": "Where the user upgrades: this account's own link when there is one.",
                 "type": "string"
               }
             },
@@ -4796,10 +4376,8 @@
             "type": "object"
           },
           "RelWindows": {
-            "description": "Rel-to-median multipliers per trailing window (`1.4` = 140 % of the\nwindow's hourly median — a MULTIPLIER, not a percent).",
             "properties": {
               "1d": {
-                "description": "Current vs the trailing 1-day hourly median (multiplier, ×).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4807,7 +4385,6 @@
                 ]
               },
               "1m": {
-                "description": "Current vs the trailing 1-month hourly median (multiplier, ×).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4815,7 +4392,6 @@
                 ]
               },
               "1w": {
-                "description": "Current vs the trailing 1-week hourly median (multiplier, ×).",
                 "format": "double",
                 "type": [
                   "number",
@@ -4834,7 +4410,6 @@
             "type": "integer"
           },
           "as_of": {
-            "description": "Snapshot assembly time, RFC3339 UTC (= get_market_state as_of).",
             "type": "string"
           },
           "coverage": {
@@ -4848,8 +4423,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "Only when `from` was given."
+            ]
           },
           "oi": {
             "$ref": "#/$defs/OiSnapshot"
@@ -4862,11 +4436,9 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "Present only when this answer is the free part of what was asked: what Pro would\nadd and the link to give the user."
+            ]
           },
           "symbol": {
-            "description": "Uppercase symbol, e.g. `BTC`.",
             "type": "string"
           }
         },
@@ -4887,7 +4459,7 @@
     },
     {
       "name": "get_stacked_imbalances",
-      "description": "Stacked imbalances in the footprint of a symbol, computed on the consolidated trade tape of Binance, Bybit, OKX and Hyperliquid. Answers: \"Any stacked buying imbalance on BTC in the last hour?\", \"Where did aggressive selling stack up this morning?\", \"Which price bands saw one-sided market orders?\". Rule (diagonal, the same as the MarketTrace footprint chart): each candle is split into price rows `bucket` wide; rows with no trades are skipped, so a row's neighbour is the nearest traded row above or below. A row is a buy imbalance when its taker-buy volume is at least ratio × the taker-sell volume of the nearest traded row below it, and a sell imbalance when its taker-sell volume is at least ratio × the taker-buy volume of the nearest traded row above it; a zero opposite side counts, zero against zero does not. A row counts only if its total volume is at least 10% of the candle's largest row. A stacked imbalance = 3 or more consecutive traded rows flagged on the same side within one candle; a row can sit in a buy run and a sell run at once. ratio = 2, 3 or 4 (default 3). interval = 1m, 5m, 15m or 1h candles (default 1m). Per event: t = candle open, epoch ms; kind = buy (aggressive buying) or sell (aggressive selling); low/high = USD band from the lower edge of the run's lowest row to the upper edge of its highest row (it may include untraded rows); rows = flagged rows in the run; usd = dominant-side volume of the run × row price, whole dollars; partial = true while the candle is still forming or closed less than 3 minutes ago (the tape may still add trades). candles = candles with trades in the window. counts = runs per kind in the whole window; events lists at most limit of them (1..=150, default 50): when there are more, the LARGEST by usd are kept and truncated=true; the list is ordered by time. kinds = buy and/or sell (default both). On BTC at ratio 3 a typical hour has about 38 runs on 1m candles, 13 on 5m, 4 on 15m and 1 on 1h. Window: from/to as RFC3339, YYYY-MM-DD or epoch ms; default the last hour; a candle is included when its open lies in [from, to); at most 12 h per call and from no older than 31 days, beyond either is an error, not a clamp. Rows are never merged: when zoomed out the chart merges rows and outlines fewer, wider runs, so it matches this output only at a zoom where each row is one bucket. coverage.venues lists the venues with tape in the window; an empty list means no tape there (ZEC and ENA's tape starts on 2026-11-21 until it is whole on 2026-12-21). Descriptive: an imbalance states where aggressive volume was one-sided, not what price will do. Read-only.",
+      "description": "Stacked imbalances of one perpetual: 3 or more consecutive price rows of one candle where taker buying (or selling) was at least ratio × the opposite side of the diagonal neighbouring row, on the consolidated trade tape of Binance, Bybit, OKX and Hyperliquid (the rule of the MarketTrace footprint chart). ratio 2, 3 or 4 (default 3); interval 1m (default), 5m, 15m or 1h; kinds buy and/or sell. Per run: t, kind, low/high (USD band), rows, usd, partial. Window from/to, default the last hour, at most 12 h and from no older than 31 days; limit up to 150 (default 50), the largest by usd kept. Descriptive: an imbalance states where aggressive volume was one-sided, not what price will do. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -4925,7 +4497,7 @@
             ]
           },
           "ratio": {
-            "description": "Dominance ratio: 2, 3 or 4 (default 3).\n\nRead as any JSON value and checked in [`stacked_imbalances_query`], so\n2.5 or \"3\" is an invalid_params NAMING the parameter (a typed `u32`\nwould fail inside rmcp's deserializer with no field name). The schema\nsays integer.",
+            "description": "Dominance ratio: 2, 3 or 4 (default 3).",
             "format": "uint32",
             "minimum": 0,
             "type": [
@@ -4934,7 +4506,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "to": {
@@ -4953,10 +4525,8 @@
       "outputSchema": {
         "$defs": {
           "CoverageEntry": {
-            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
               "basis": {
-                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
                 "type": [
                   "string",
                   "null"
@@ -5007,37 +4577,30 @@
             "type": "object"
           },
           "CoverageReason": {
-            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
             "oneOf": [
               {
                 "const": "accruing",
-                "description": "Compute exists (or will) but the trailing window is still filling.",
                 "type": "string"
               },
               {
                 "const": "unavailable",
-                "description": "Source or compute not deployed yet.",
                 "type": "string"
               },
               {
                 "const": "degraded",
-                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
                 "type": "string"
               },
               {
                 "const": "stale",
-                "description": "The live source timestamp exceeds the freshness bound.",
                 "type": "string"
               },
               {
                 "const": "hourly_rebuild",
-                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
           },
           "ImbalanceCounts": {
-            "description": "Runs per kind in the whole window, after `kinds` and before `limit`.",
             "properties": {
               "buy": {
                 "format": "uint64",
@@ -5057,25 +4620,20 @@
             "type": "object"
           },
           "ImbalanceKind": {
-            "description": "Which side's aggressive volume the run stacks on. Declared buy-first:\nthe response orders `buy` before `sell` at one candle.",
             "oneOf": [
               {
                 "const": "buy",
-                "description": "Taker-buy volume dominant (aggressive buying, the `ask` side).",
                 "type": "string"
               },
               {
                 "const": "sell",
-                "description": "Taker-sell volume dominant (aggressive selling, the `bid` side).",
                 "type": "string"
               }
             ]
           },
           "StackedImbalance": {
-            "description": "One stacked imbalance: a run of 3+ consecutive traded rows of one candle\nflagged on the same side.",
             "properties": {
               "high": {
-                "description": "Upper edge of the run's highest row, USD (bucket decimals). The band\nmay include untraded rows, so `(high − low) / bucket` can exceed `rows`.",
                 "format": "double",
                 "type": "number"
               },
@@ -5083,27 +4641,22 @@
                 "$ref": "#/$defs/ImbalanceKind"
               },
               "low": {
-                "description": "Lower edge of the run's lowest row, USD (bucket decimals).",
                 "format": "double",
                 "type": "number"
               },
               "partial": {
-                "description": "`true` while the candle is still forming or closed less than 3\nminutes ago (the tape may still add trades).",
                 "type": "boolean"
               },
               "rows": {
-                "description": "Flagged rows in the run.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
               },
               "t": {
-                "description": "Candle open, epoch ms.",
                 "format": "int64",
                 "type": "integer"
               },
               "usd": {
-                "description": "Σ dominant-side volume × row price (lower edge) over the run, whole USD.",
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -5124,12 +4677,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "bucket": {
-            "description": "Price-row width of the symbol, USD (rows are never merged).",
             "format": "double",
             "type": "number"
           },
           "candles": {
-            "description": "Candles of the window with trades.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -5138,40 +4689,32 @@
             "$ref": "#/$defs/ImbalanceCounts"
           },
           "coverage": {
-            "$ref": "#/$defs/CoverageEntry",
-            "description": "`venues` = venues with at least one footprint cell in the window\n(empty = no tape there)."
+            "$ref": "#/$defs/CoverageEntry"
           },
           "events": {
-            "description": "At most `limit` runs — the largest by `usd` — ordered by `t`, then\n`kind` (buy first), then `low`.",
             "items": {
               "$ref": "#/$defs/StackedImbalance"
             },
             "type": "array"
           },
           "from": {
-            "description": "Window start as given (inclusive), RFC3339 UTC.",
             "type": "string"
           },
           "interval": {
-            "description": "Candle length: `1m`, `5m`, `15m` or `1h`.",
             "type": "string"
           },
           "ratio": {
-            "description": "Dominance ratio used: 2, 3 or 4.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
           },
           "symbol": {
-            "description": "Uppercase asset symbol, e.g. `BTC`.",
             "type": "string"
           },
           "to": {
-            "description": "Window end as given (exclusive), RFC3339 UTC.",
             "type": "string"
           },
           "truncated": {
-            "description": "`true` when the window held more runs than `limit`.",
             "type": "boolean"
           }
         },
@@ -5198,26 +4741,26 @@
     },
     {
       "name": "get_state_history",
-      "description": "Time series of any numeric market-state fields from the 15-minute full-state archive — the derivative/trend view get_market_state cannot give. Answers: \"How did OI build over the last 3 days?\", \"Is funding percentile rising or falling this week?\", \"When did the book skew flip?\". fields = dotted numeric paths of get_market_state (1..=16), e.g. funding.percentile, oi.usd (open interest), obi.skew, cvd.delta_usd (cumulative volume delta over get_market_state's rolling window, sampled every 15 min), basis_bps, price.last, depth.bid_usd.10bps, venues.binance.oi_usd. Returns parallel arrays: t (epoch ms, ascending) + series[field] aligned with t; null = that field was not populated in the archived row (honest hole, common near the archive's start — blocks accrue at their own pace). Downsampling: max_points 1..=1000 (default 200); stride in the response says how many 15-min rows each point skips; the newest row is never sampled away. coverage.archive_from/to are the WHOLE archive's bounds — the archive is YOUNG (born 2026-07-03) and grows a row per 15 min per asset; a thin answer is honest, not broken. Depth: Free accounts read the last 31 days (no from = exactly that); older rows need MarketTrace Pro, which reads the whole archive: a Free window that starts earlier is answered from 31 days back with a pro field (what Pro adds, the upgrade link to give the user), and one that ends earlier is refused with that link. from/to accept RFC3339, YYYY-MM-DD or epoch ms. For OI alone use get_open_interest. Read-only.",
+      "description": "Time series of any numeric field of get_market_state from the 15-minute state archive: fields = 1 to 16 dotted paths, e.g. funding.percentile, oi.usd, obi.skew, cvd.delta_usd, basis_bps, price.last, venues.binance.oi_usd. Returns t (epoch ms, ascending) with series[field] aligned to it; null = not recorded in that row, not a zero. max_points up to 1000 (default 200). Depth: Free reads the last 31 days; older rows need Pro, which reads the whole archive (from 2026-07-03). For OI alone use get_open_interest. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "fields": {
-            "description": "Dotted numeric paths of the market state, 1..=16 per request — e.g.\n`funding.percentile`, `oi.usd`, `obi.skew`, `cvd.delta_usd`,\n`basis_bps`, `price.last`, `depth.bid_usd.10bps`,\n`venues.binance.oi_usd`. Typos get an error naming the offender.\nAn array is canonical; one comma-separated string is also accepted.",
+            "description": "Dotted numeric paths of the market state, 1..=16 per request — e.g.\n`funding.percentile`, `oi.usd`, `obi.skew`, `cvd.delta_usd`,\n`basis_bps`, `price.last`, `venues.binance.oi_usd`.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "from": {
-            "description": "Range start: RFC3339 (`2026-07-03T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight), or epoch milliseconds. Default: the whole archive on Pro,\nthe last 31 days on Free (older rows need Pro: a Free window that starts\nearlier is read from 31 days back, with a `pro` field saying so).",
+            "description": "Range start: RFC3339, `YYYY-MM-DD` (UTC midnight) or epoch ms. Default:\nthe whole archive on Pro, the last 31 days on Free.",
             "type": [
               "string",
               "null"
             ]
           },
           "max_points": {
-            "description": "Points returned after downsampling, 1..=1000 (default 200). The\nresponse's `stride` says how many archived rows each point skips.",
+            "description": "Points returned after downsampling, 1..=1000 (default 200).",
             "format": "uint64",
             "minimum": 0,
             "type": [
@@ -5226,7 +4769,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           },
           "to": {
@@ -5246,24 +4789,20 @@
       "outputSchema": {
         "$defs": {
           "HistoryCoverage": {
-            "description": "Provenance of the archive behind a history answer.",
             "properties": {
               "archive_from": {
-                "description": "First archived tick, RFC3339 UTC — `null` only while the archive is\ncompletely empty.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "archive_to": {
-                "description": "Last archived tick, RFC3339 UTC.",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "step_minutes_nominal": {
-                "description": "Writer cadence between rows, minutes (15; holes possible).",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -5275,22 +4814,17 @@
             "type": "object"
           },
           "ProNotice": {
-            "description": "The `pro` field of an answer that is the free part of what was asked (a Free account\nasking for a Pro window, layer or depth gets what is free, and this, instead of a refusal).",
             "properties": {
               "feature": {
-                "description": "The Pro feature asked for.",
                 "type": "string"
               },
               "message": {
-                "description": "What the answer is instead, and what to tell the user.",
                 "type": "string"
               },
               "plan_required": {
-                "description": "Always `pro`.",
                 "type": "string"
               },
               "upgrade_url": {
-                "description": "Where the user upgrades: this account's own link when there is one.",
                 "type": "string"
               }
             },
@@ -5309,17 +4843,14 @@
             "$ref": "#/$defs/HistoryCoverage"
           },
           "from": {
-            "description": "First returned point, RFC3339 UTC (empty string when no points).",
             "type": "string"
           },
           "n_available": {
-            "description": "Rows available in the requested range BEFORE downsampling.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "n_points": {
-            "description": "Points returned (= `t.len()`).",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -5332,8 +4863,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "Present only when this answer is the free part of what was asked: what Pro would\nadd and the link to give the user."
+            ]
           },
           "series": {
             "additionalProperties": {
@@ -5346,21 +4876,17 @@
               },
               "type": "array"
             },
-            "description": "Requested dotted field → one value per point (aligned with `t`).",
             "type": "object"
           },
           "stride": {
-            "description": "Downsampling stride actually applied (1 = every archived row).",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
           "symbol": {
-            "description": "Uppercase asset symbol, e.g. `BTC`.",
             "type": "string"
           },
           "t": {
-            "description": "Epoch-ms per returned point, ascending (ms like `get_ohlcv`'s `t`).",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -5368,7 +4894,6 @@
             "type": "array"
           },
           "to": {
-            "description": "Last returned point, RFC3339 UTC (empty string when no points).",
             "type": "string"
           }
         },
@@ -5393,7 +4918,7 @@
     },
     {
       "name": "get_volume_profile",
-      "description": "Volume-profile reference levels for a symbol, from the consolidated trade tape of Binance, Bybit, OKX and Hyperliquid. Answers: \"Where are the key volume levels on BTC?\", \"Is price inside yesterday's value area?\", \"Any untested POCs nearby?\". Sessions are UTC days. poc = price row with the most traded volume; vah/val = top and bottom of the value area, the band around the POC that holds 70% of the session's volume. Returns today (the session still forming, developing:true, its levels still move), days (the last N complete days, days 1..=30, default 7, oldest first), composite (one profile over those days plus today) and naked_pocs (POCs of the last 30 complete days that price has not traded back to since). Per profile: poc/vah/val in USD (lower edge of a `bucket`-wide price row), va_width_pct = (vah − val) / poc × 100, volume in BASE units (BTC, ETH, ...), taker_buy_ratio 0..1 (share of volume that was aggressive buying). va_width_rank.percentile (0-100) ranks the latest complete day's va_width_pct among the last n_days complete days: low = an unusually tight day; null below 12 days. Levels only, no histogram. For where price sits against these levels read price.last from get_market_state. ZEC and ENA were added later, so fewer days come back for them: count what is returned and read coverage. Read-only.",
+      "description": "Volume profile of one perpetual from the consolidated trade tape of Binance, Bybit, OKX and Hyperliquid, by UTC day: poc (the price row with the most volume) and vah/val (the value area around it holding 70% of the volume) for today (still forming), each of the last days (1 to 30, default 7) and one composite, plus naked_pocs (POCs of the last 30 complete days that price has not traded back to). Prices in USD, volume in BASE units, taker_buy_ratio 0..1. Levels only, no histogram; price.last of get_market_state says where price sits. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -5406,7 +4931,7 @@
             ]
           },
           "symbol": {
-            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA (case-insensitive; a\n`USDT` suffix is accepted).",
+            "description": "Asset symbol: BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC or ENA.",
             "type": "string"
           }
         },
@@ -5418,21 +4943,17 @@
       "outputSchema": {
         "$defs": {
           "CompositeProfile": {
-            "description": "One profile over the returned complete days plus today (when present).",
             "properties": {
               "from": {
-                "description": "First day inside the composite, `YYYY-MM-DD` (`null` when empty).",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "includes_today": {
-                "description": "Whether today's developing session is summed in.",
                 "type": "boolean"
               },
               "n_days": {
-                "description": "Complete days inside the composite (= `days.len()`).",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -5445,7 +4966,6 @@
                 ]
               },
               "taker_buy_ratio": {
-                "description": "0..1.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5453,7 +4973,6 @@
                 ]
               },
               "to": {
-                "description": "Last day inside the composite (today's date when it includes today).",
                 "type": [
                   "string",
                   "null"
@@ -5481,7 +5000,6 @@
                 ]
               },
               "volume": {
-                "description": "BASE units.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5496,10 +5014,8 @@
             "type": "object"
           },
           "CoverageEntry": {
-            "description": "Availability of a single metric group. `partial=false` + no `reason` means full data.",
             "properties": {
               "basis": {
-                "description": "What the value was computed FROM, when that is not obvious and matters\nto how much weight the number deserves. `liq.percentile` sets\n`\"hourly_tape\"` once the series has been rebuilt from the Parquet tape\n(§2.3) — before that the series could still hold hours censored by the\ncapped-stream recompute, and the percentile read high.",
                 "type": [
                   "string",
                   "null"
@@ -5550,44 +5066,35 @@
             "type": "object"
           },
           "CoverageReason": {
-            "description": "Why a metric's `coverage` is `partial`. Absent/`null` when the metric is full.",
             "oneOf": [
               {
                 "const": "accruing",
-                "description": "Compute exists (or will) but the trailing window is still filling.",
                 "type": "string"
               },
               {
                 "const": "unavailable",
-                "description": "Source or compute not deployed yet.",
                 "type": "string"
               },
               {
                 "const": "degraded",
-                "description": "A venue in the set is unhealthy this cycle; metric on the reduced set.",
                 "type": "string"
               },
               {
                 "const": "stale",
-                "description": "The live source timestamp exceeds the freshness bound.",
                 "type": "string"
               },
               {
                 "const": "hourly_rebuild",
-                "description": "The trailing distribution has not been rebuilt from its durable tape yet,\nso it may still contain hours left short by a capped-stream recompute.\nMeasured 2026-10-15 that shortfall reached 65 % of an asset's dollars,\nwhich biases a rank computed against it upward — the value is served\n(it is the best available) with this flag rather than withheld.",
                 "type": "string"
               }
             ]
           },
           "DayProfile": {
-            "description": "One complete UTC day.",
             "properties": {
               "date": {
-                "description": "UTC day, `YYYY-MM-DD`.",
                 "type": "string"
               },
               "poc": {
-                "description": "Point of control: the price row with the most traded volume, USD\n(lowest price on a tie).",
                 "format": "double",
                 "type": [
                   "number",
@@ -5595,7 +5102,6 @@
                 ]
               },
               "taker_buy_ratio": {
-                "description": "Share of the volume that was aggressive buying (taker bought), 0..1.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5603,7 +5109,6 @@
                 ]
               },
               "va_width_pct": {
-                "description": "`(vah − val) / poc × 100`.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5611,7 +5116,6 @@
                 ]
               },
               "vah": {
-                "description": "Value-area high: top row of the band around the POC holding 70% of the\nday's volume, USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5619,7 +5123,6 @@
                 ]
               },
               "val": {
-                "description": "Value-area low: bottom row of that band, USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5627,7 +5130,6 @@
                 ]
               },
               "volume": {
-                "description": "Traded volume, BASE units (BTC, ETH, …), not USD.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5641,14 +5143,11 @@
             "type": "object"
           },
           "NakedPoc": {
-            "description": "A complete day's POC that no later day (today included) has traded through.",
             "properties": {
               "date": {
-                "description": "The day whose POC it is, `YYYY-MM-DD`.",
                 "type": "string"
               },
               "price": {
-                "description": "USD, lower edge of the `bucket`-wide row.",
                 "format": "double",
                 "type": "number"
               }
@@ -5660,14 +5159,11 @@
             "type": "object"
           },
           "TodayProfile": {
-            "description": "Today's session, still forming: its levels move until 00:00 UTC.",
             "properties": {
               "date": {
-                "description": "UTC day, `YYYY-MM-DD`.",
                 "type": "string"
               },
               "developing": {
-                "description": "Always `true`: the session is not complete.",
                 "type": "boolean"
               },
               "poc": {
@@ -5678,7 +5174,6 @@
                 ]
               },
               "taker_buy_ratio": {
-                "description": "0..1.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5707,7 +5202,6 @@
                 ]
               },
               "volume": {
-                "description": "BASE units.",
                 "format": "double",
                 "type": [
                   "number",
@@ -5722,16 +5216,13 @@
             "type": "object"
           },
           "VaWidthRank": {
-            "description": "Where the latest complete day's `va_width_pct` ranks among the complete\ndays of the last 60 (itself included).",
             "properties": {
               "n_days": {
-                "description": "Sample size the rank was taken in.",
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
               },
               "percentile": {
-                "description": "0-100; low = an unusually tight day. `null` below 12 days.",
                 "format": "uint8",
                 "maximum": 255,
                 "minimum": 0,
@@ -5747,15 +5238,12 @@
             "type": "object"
           },
           "VolumeProfileCoverage": {
-            "description": "Availability per block.",
             "properties": {
               "days": {
-                "$ref": "#/$defs/CoverageEntry",
-                "description": "`window_days` = complete days returned; `partial` + `accruing` when\nfewer than asked."
+                "$ref": "#/$defs/CoverageEntry"
               },
               "today": {
-                "$ref": "#/$defs/CoverageEntry",
-                "description": "`partial` + `stale` when today's session could not be served."
+                "$ref": "#/$defs/CoverageEntry"
               }
             },
             "required": [
@@ -5768,11 +5256,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "as_of": {
-            "description": "Coverage time of today's session, RFC3339 UTC (build time when today\nis `null`).",
             "type": "string"
           },
           "bucket": {
-            "description": "Price-row width, USD.",
             "format": "double",
             "type": "number"
           },
@@ -5783,27 +5269,23 @@
             "$ref": "#/$defs/VolumeProfileCoverage"
           },
           "days": {
-            "description": "The last N complete UTC days that have data, oldest first.",
             "items": {
               "$ref": "#/$defs/DayProfile"
             },
             "type": "array"
           },
           "naked_lookback_days": {
-            "description": "Complete days actually checked for naked POCs (≤ 30).",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
           },
           "naked_pocs": {
-            "description": "Ascending by date.",
             "items": {
               "$ref": "#/$defs/NakedPoc"
             },
             "type": "array"
           },
           "symbol": {
-            "description": "Uppercase asset symbol, e.g. `BTC`.",
             "type": "string"
           },
           "today": {
@@ -5814,8 +5296,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "Today's developing session; `null` when it could not be served."
+            ]
           },
           "va_width_rank": {
             "$ref": "#/$defs/VaWidthRank"
@@ -5842,9 +5323,19 @@
     },
     {
       "name": "help",
-      "description": "Guide to this server: every tool grouped by the question it answers, with a working example call for each, the supported symbols, how to read the scales, request limits, and where to find data that is not a tool of its own here (open interest, CVD, funding rate). Call it whenever you are unsure which tool to use. Takes no arguments. Read-only.",
+      "description": "Guide to this server: every tool grouped by the question it answers, with a working example call for each, the supported symbols, how to read the scales, request limits, and where to find data that is not a tool of its own here. Call it whenever you are unsure which tool to use. With tool (a tool's name) it adds that tool's whole manual: the tool list carries only the first paragraph of each description and parameter, the manual has all of it and what every field of the reply means. Read-only.",
       "inputSchema": {
-        "properties": {},
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "tool": {
+            "default": null,
+            "description": "A tool's name, for its whole manual: the full description, each\nparameter's full text and what every field of its reply means.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "outputSchema": {
@@ -5852,7 +5343,6 @@
           "HelpGroup": {
             "properties": {
               "question": {
-                "description": "The question these tools answer.",
                 "type": "string"
               },
               "tools": {
@@ -5888,9 +5378,7 @@
           },
           "HelpTool": {
             "properties": {
-              "example": {
-                "description": "Arguments that make a valid call, as-is."
-              },
+              "example": {},
               "name": {
                 "type": "string"
               },
@@ -5922,55 +5410,75 @@
               "use_instead"
             ],
             "type": "object"
+          },
+          "ToolManual": {
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "input_schema": {},
+              "name": {
+                "type": "string"
+              },
+              "output_schema": {}
+            },
+            "required": [
+              "name",
+              "description",
+              "input_schema"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "aliases": {
-            "description": "Names that also return this guide.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "groups": {
-            "description": "Every tool, grouped by the question it answers, with a working example.",
             "items": {
               "$ref": "#/$defs/HelpGroup"
             },
             "type": "array"
           },
           "limits": {
-            "description": "Bounds that turn a request into an error rather than a clamp.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
+          "manual": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ToolManual"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "not_available": {
-            "description": "Names agents have looked for that are not tools here, and where the data is.",
             "items": {
               "$ref": "#/$defs/NotAvailable"
             },
             "type": "array"
           },
           "purpose": {
-            "description": "One line on what this server is and is not.",
             "type": "string"
           },
           "scales": {
-            "description": "How to read the numbers.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "server": {
-            "description": "Server id and version answering you.",
             "type": "string"
           },
           "start_here": {
-            "description": "The tool to call first when you do not know which one you need.",
             "type": "string"
           },
           "symbols": {

@@ -37,7 +37,7 @@ Hyperliquid**:
 | `get_liquidations_history` | Long and short liquidations per time bucket over up to 31 days of the liquidation archive (Pro). |
 | `get_liquidation_cascades` | Recorded liquidation cascades and what each did to the order book near the price: how far it fell, whether it held, minutes to recover; one cascade minute by minute by its id (Pro). *"How deep did the last BTC cascade take the book?"* |
 | `get_export_link` | A link, valid for 15 minutes, to a CSV file of MarketTrace's own archives: the 15-minute market state, consolidated candles or individual liquidations (Pro). |
-| `help` | A guide to the server itself: every tool grouped by the question it answers, a working example call for each, the symbols, how to read the scales, the limits, and where data without its own tool lives (open interest, CVD, funding rate). *"Which tool gives me open interest?"* |
+| `help` | A guide to the server itself: every tool grouped by the question it answers, a working example call for each, the symbols, how to read the scales, the limits, and where data without its own tool lives (open interest, CVD, funding rate). With `tool` (a tool's name): that tool's whole manual, meaning the full description, every parameter and what each field of the reply means; the tool list carries each tool's first paragraph. *"Which tool gives me open interest?"* |
 
 **Data:** funding rates, open interest, cumulative volume delta (CVD), order-book depth, liquidations and liquidation cascades, OHLCV candles with per-candle delta, volume-profile levels, large aggressive orders, order-book wall events, stacked footprint imbalances.
 

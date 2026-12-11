@@ -55,6 +55,9 @@ archive, candles or liquidations.
 Unsure which tool answers a question? Call `help`: it returns every tool with a
 working example call, the limits, and where open interest, CVD and the funding
 rate live (they are fields of the tools above, not tools of their own).
+The tool list gives each tool's first paragraph; `help` with `tool` set to a
+tool's name returns its whole manual: every parameter, and what each field of
+the reply means.
 
 ## Scales (read them literally)
 
