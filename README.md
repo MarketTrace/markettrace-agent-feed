@@ -52,8 +52,10 @@ account. [MarketTrace Pro](https://markettrace.ai/pro) adds three tools
 30-day liquidation map with its leverage layers and expected sides, the whole state
 archive (free: the last 31 days), up to three conditions at once in
 `get_conditional_outcomes`, a ready history check in `get_market_state`, and ten times
-the rate limits. A free account that asks for a Pro feature gets a plain refusal with
-an upgrade link tied to that account.
+the rate limits. A free account that asks for a Pro feature gets the free part where
+there is one (the 24-hour map, the last 31 days of the archive) with a `pro` field, and a
+refusal otherwise; both name the price and carry an upgrade link tied to that account,
+for the assistant to pass on.
 
 ## Connect
 

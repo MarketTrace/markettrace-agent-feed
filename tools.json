@@ -1,5 +1,5 @@
 {
-  "version": "1.16.0",
+  "version": "1.17.0",
   "generated_at": "2026-12-11T00:00:00Z",
   "tools": [
     {
@@ -2760,7 +2760,7 @@
     },
     {
       "name": "get_liquidation_map",
-      "description": "Liquidation map for one symbol: the price levels near the price where the liquidation model estimates the most leveraged positions would be liquidated, with what really was liquidated at each level during the window. Answers: \"Where are the big liquidation levels on BTC?\", \"Were longs or shorts liquidated more this week?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. window: 24h (default), 7d or 30d; 24h is free; 7d and 30d need Pro. Returns the price, total liquidated and long_share for the window, the largest single liquidation and the largest one-minute burst, the largest expected cluster within ±5 % (cluster) and the five largest expected levels each side within ±10 % (above, below), each with level, distance (fraction of the price, negative below), side, expected_usd and realized_usd, plus coverage (where the tape starts, Hyperliquid's share of open interest, the window end). Expected levels are an estimate of the liqmap_model_v2 model from Binance, Bybit and OKX open interest, spread over leverage from 5x to 125x (most of it under 25x); realized_usd is what was actually liquidated at the level in the window (Binance, Bybit, OKX liquidation tape). Pro: leverage = 10x, 25x, 50x or 100x shows the map as if ALL open interest were at that one leverage — a scenario, not a slice of the default map; layers do not add up. A layer changes only the expected levels (cluster, above, below, sides); total_usd, long_share, the largest event and burst and realized_usd are what the window's tape printed, the same in every layer. Pro replies also carry leverage and sides: expected long liquidations below and short liquidations above the price within 2, 5 and 10 %, with skew (−1..+1, positive = more short liquidations above); other accounts get neither field. For liquidations over time use get_liquidations_history; for the last hour get_liquidations_recent. Descriptive: expected levels are a model estimate, not a forecast. Read-only.",
+      "description": "Liquidation map for one symbol: the price levels near the price where the liquidation model estimates the most leveraged positions would be liquidated, with what really was liquidated at each level during the window. Answers: \"Where are the big liquidation levels on BTC?\", \"Were longs or shorts liquidated more this week?\". Covers BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA. window: 24h (default), 7d or 30d; 24h is free; 7d and 30d need Pro (a free account asking for them, or for a leverage layer, gets the 24h map on the ladder and a pro field: what Pro adds and the upgrade link to give the user). Returns the price, total liquidated and long_share for the window, the largest single liquidation and the largest one-minute burst, the largest expected cluster within ±5 % (cluster) and the five largest expected levels each side within ±10 % (above, below), each with level, distance (fraction of the price, negative below), side, expected_usd and realized_usd, plus coverage (where the tape starts, Hyperliquid's share of open interest, the window end). Expected levels are an estimate of the liqmap_model_v2 model from Binance, Bybit and OKX open interest, spread over leverage from 5x to 125x (most of it under 25x); realized_usd is what was actually liquidated at the level in the window (Binance, Bybit, OKX liquidation tape). Pro: leverage = 10x, 25x, 50x or 100x shows the map as if ALL open interest were at that one leverage — a scenario, not a slice of the default map; layers do not add up. A layer changes only the expected levels (cluster, above, below, sides); total_usd, long_share, the largest event and burst and realized_usd are what the window's tape printed, the same in every layer. Pro replies also carry leverage and sides: expected long liquidations below and short liquidations above the price within 2, 5 and 10 %, with skew (−1..+1, positive = more short liquidations above); other accounts get neither field. For liquidations over time use get_liquidations_history; for the last hour get_liquidations_recent. Descriptive: expected levels are a model estimate, not a forecast. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -2776,7 +2776,7 @@
             "type": "string"
           },
           "window": {
-            "description": "`24h` (default, free), `7d` or `30d` (both need Pro).",
+            "description": "`24h` (default, free), `7d` or `30d` (both need Pro; a free account asking for\nthem gets the 24h map with a `pro` field saying so).",
             "type": [
               "string",
               "null"
@@ -2974,6 +2974,34 @@
               "short_usd"
             ],
             "type": "object"
+          },
+          "ProNotice": {
+            "description": "The `pro` field of an answer that is the free part of what was asked (a Free account\nasking for a Pro window, layer or depth gets what is free, and this, instead of a refusal).",
+            "properties": {
+              "feature": {
+                "description": "The Pro feature asked for.",
+                "type": "string"
+              },
+              "message": {
+                "description": "What the answer is instead, and what to tell the user.",
+                "type": "string"
+              },
+              "plan_required": {
+                "description": "Always `pro`.",
+                "type": "string"
+              },
+              "upgrade_url": {
+                "description": "Where the user upgrades: this account's own link when there is one.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "plan_required",
+              "feature",
+              "upgrade_url",
+              "message"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3050,6 +3078,17 @@
             "description": "The last price, USD.",
             "format": "double",
             "type": "number"
+          },
+          "pro": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ProNotice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present only when this answer is the free part of what was asked: what Pro would\nadd and the link to give the user."
           },
           "sides": {
             "description": "Pro only: expected long liquidations below and short ones above the price within 2,\n5 and 10 %, in that layer. Absent for other accounts.",
@@ -4357,7 +4396,7 @@
     },
     {
       "name": "get_open_interest",
-      "description": "Open interest (OI) for a perpetual-futures symbol, aggregated across Binance, Bybit, OKX and Hyperliquid: the current total in USD, its 1h change counted in coins (%) and the split per venue. Pass `from` to add the OI time series from the 15-minute state archive. Answers: \"What's BTC open interest?\", \"How did ETH OI build over the last 3 days?\", \"Which venue holds the most SOL OI?\". Same numbers as get_market_state (oi.*, venues.<venue>.oi_usd) and get_state_history (oi.usd); the snapshot is ~30 s fresh. oi.rel.* are multiples of the trailing 1d/1w/1m median (1.4 = 140%). The archive is young (it starts 2026-07-03); null in a series is an honest hole, not zero. The history has get_state_history's depth: the last 31 days on Free, the whole archive on Pro. from/to accept RFC3339, YYYY-MM-DD or epoch ms; max_points 1..=1000 (default 200); by_venue adds per-venue series. History parameters without `from` are an error. OI counts open contracts, not their direction. Descriptive, read-only.",
+      "description": "Open interest (OI) for a perpetual-futures symbol, aggregated across Binance, Bybit, OKX and Hyperliquid: the current total in USD, its 1h change counted in coins (%) and the split per venue. Pass `from` to add the OI time series from the 15-minute state archive. Answers: \"What's BTC open interest?\", \"How did ETH OI build over the last 3 days?\", \"Which venue holds the most SOL OI?\". Same numbers as get_market_state (oi.*, venues.<venue>.oi_usd) and get_state_history (oi.usd); the snapshot is ~30 s fresh. oi.rel.* are multiples of the trailing 1d/1w/1m median (1.4 = 140%). The archive is young (it starts 2026-07-03); null in a series is an honest hole, not zero. The history has get_state_history's depth: the last 31 days on Free (an older from is read from 31 days back, with a pro field), the whole archive on Pro. from/to accept RFC3339, YYYY-MM-DD or epoch ms; max_points 1..=1000 (default 200); by_venue adds per-venue series. History parameters without `from` are an error. OI counts open contracts, not their direction. Descriptive, read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -4369,7 +4408,7 @@
             ]
           },
           "from": {
-            "description": "History start: RFC3339 (`2026-11-10T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight) or epoch milliseconds. Without it the tool returns only the\ncurrent snapshot; with it, `history` from the 15-minute state archive\n(Free: no older than 31 days; Pro: back to 2026-07-03).",
+            "description": "History start: RFC3339 (`2026-11-10T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight) or epoch milliseconds. Without it the tool returns only the\ncurrent snapshot; with it, `history` from the 15-minute state archive\n(Free: the last 31 days, an older `from` is read from 31 days back with a\n`pro` field; Pro: back to 2026-07-03).",
             "type": [
               "string",
               "null"
@@ -4728,6 +4767,34 @@
             ],
             "type": "object"
           },
+          "ProNotice": {
+            "description": "The `pro` field of an answer that is the free part of what was asked (a Free account\nasking for a Pro window, layer or depth gets what is free, and this, instead of a refusal).",
+            "properties": {
+              "feature": {
+                "description": "The Pro feature asked for.",
+                "type": "string"
+              },
+              "message": {
+                "description": "What the answer is instead, and what to tell the user.",
+                "type": "string"
+              },
+              "plan_required": {
+                "description": "Always `pro`.",
+                "type": "string"
+              },
+              "upgrade_url": {
+                "description": "Where the user upgrades: this account's own link when there is one.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "plan_required",
+              "feature",
+              "upgrade_url",
+              "message"
+            ],
+            "type": "object"
+          },
           "RelWindows": {
             "description": "Rel-to-median multipliers per trailing window (`1.4` = 140 % of the\nwindow's hourly median — a MULTIPLIER, not a percent).",
             "properties": {
@@ -4786,6 +4853,17 @@
           },
           "oi": {
             "$ref": "#/$defs/OiSnapshot"
+          },
+          "pro": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ProNotice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present only when this answer is the free part of what was asked: what Pro would\nadd and the link to give the user."
           },
           "symbol": {
             "description": "Uppercase symbol, e.g. `BTC`.",
@@ -5120,7 +5198,7 @@
     },
     {
       "name": "get_state_history",
-      "description": "Time series of any numeric market-state fields from the 15-minute full-state archive — the derivative/trend view get_market_state cannot give. Answers: \"How did OI build over the last 3 days?\", \"Is funding percentile rising or falling this week?\", \"When did the book skew flip?\". fields = dotted numeric paths of get_market_state (1..=16), e.g. funding.percentile, oi.usd (open interest), obi.skew, cvd.delta_usd (cumulative volume delta over get_market_state's rolling window, sampled every 15 min), basis_bps, price.last, depth.bid_usd.10bps, venues.binance.oi_usd. Returns parallel arrays: t (epoch ms, ascending) + series[field] aligned with t; null = that field was not populated in the archived row (honest hole, common near the archive's start — blocks accrue at their own pace). Downsampling: max_points 1..=1000 (default 200); stride in the response says how many 15-min rows each point skips; the newest row is never sampled away. coverage.archive_from/to are the WHOLE archive's bounds — the archive is YOUNG (born 2026-07-03) and grows a row per 15 min per asset; a thin answer is honest, not broken. Depth: Free accounts read the last 31 days (no from = exactly that); older rows need MarketTrace Pro, which reads the whole archive, and the refusal carries the account's upgrade link. from/to accept RFC3339, YYYY-MM-DD or epoch ms. For OI alone use get_open_interest. Read-only.",
+      "description": "Time series of any numeric market-state fields from the 15-minute full-state archive — the derivative/trend view get_market_state cannot give. Answers: \"How did OI build over the last 3 days?\", \"Is funding percentile rising or falling this week?\", \"When did the book skew flip?\". fields = dotted numeric paths of get_market_state (1..=16), e.g. funding.percentile, oi.usd (open interest), obi.skew, cvd.delta_usd (cumulative volume delta over get_market_state's rolling window, sampled every 15 min), basis_bps, price.last, depth.bid_usd.10bps, venues.binance.oi_usd. Returns parallel arrays: t (epoch ms, ascending) + series[field] aligned with t; null = that field was not populated in the archived row (honest hole, common near the archive's start — blocks accrue at their own pace). Downsampling: max_points 1..=1000 (default 200); stride in the response says how many 15-min rows each point skips; the newest row is never sampled away. coverage.archive_from/to are the WHOLE archive's bounds — the archive is YOUNG (born 2026-07-03) and grows a row per 15 min per asset; a thin answer is honest, not broken. Depth: Free accounts read the last 31 days (no from = exactly that); older rows need MarketTrace Pro, which reads the whole archive: a Free window that starts earlier is answered from 31 days back with a pro field (what Pro adds, the upgrade link to give the user), and one that ends earlier is refused with that link. from/to accept RFC3339, YYYY-MM-DD or epoch ms. For OI alone use get_open_interest. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -5132,7 +5210,7 @@
             "type": "array"
           },
           "from": {
-            "description": "Range start: RFC3339 (`2026-07-03T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight), or epoch milliseconds. Default: the whole archive on Pro,\nthe last 31 days on Free (older rows need Pro).",
+            "description": "Range start: RFC3339 (`2026-07-03T08:00:00Z`), `YYYY-MM-DD` (UTC\nmidnight), or epoch milliseconds. Default: the whole archive on Pro,\nthe last 31 days on Free (older rows need Pro: a Free window that starts\nearlier is read from 31 days back, with a `pro` field saying so).",
             "type": [
               "string",
               "null"
@@ -5195,6 +5273,34 @@
               "step_minutes_nominal"
             ],
             "type": "object"
+          },
+          "ProNotice": {
+            "description": "The `pro` field of an answer that is the free part of what was asked (a Free account\nasking for a Pro window, layer or depth gets what is free, and this, instead of a refusal).",
+            "properties": {
+              "feature": {
+                "description": "The Pro feature asked for.",
+                "type": "string"
+              },
+              "message": {
+                "description": "What the answer is instead, and what to tell the user.",
+                "type": "string"
+              },
+              "plan_required": {
+                "description": "Always `pro`.",
+                "type": "string"
+              },
+              "upgrade_url": {
+                "description": "Where the user upgrades: this account's own link when there is one.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "plan_required",
+              "feature",
+              "upgrade_url",
+              "message"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5217,6 +5323,17 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "pro": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ProNotice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present only when this answer is the free part of what was asked: what Pro would\nadd and the link to give the user."
           },
           "series": {
             "additionalProperties": {
