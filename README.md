@@ -1,8 +1,9 @@
 # MarketTrace agent-feed
 
-**Read-only crypto perps microstructure for AI agents** — normalized
+**Crypto perps microstructure for AI agents** — normalized
 cross-exchange market state with self-declared coverage and freshness on
-every metric. Facts and normalization, no verdicts: the agent interprets.
+every metric, and alerts on it that keep watching after the chat closes.
+Facts and normalization, no verdicts: the agent interprets.
 
 - **Hosted MCP**: `https://api.markettrace.ai/mcp` (Streamable HTTP, OAuth — no API keys)
 - **Official registry**: [`ai.markettrace/agent-feed`](https://registry.modelcontextprotocol.io/v0/servers?search=ai.markettrace)
@@ -37,7 +38,33 @@ Hyperliquid**:
 | `get_liquidations_history` | Long and short liquidations per time bucket over up to 31 days of the liquidation archive (Pro). |
 | `get_liquidation_cascades` | Recorded liquidation cascades and what each did to the order book near the price: how far it fell, whether it held, minutes to recover; one cascade minute by minute by its id (Pro). *"How deep did the last BTC cascade take the book?"* |
 | `get_export_link` | A link, valid for 15 minutes, to a CSV file of MarketTrace's own archives: the 15-minute market state, consolidated candles or individual liquidations (Pro). |
-| `help` | A guide to the server itself: every tool grouped by the question it answers, a working example call for each, the symbols, how to read the scales, the limits, and where data without its own tool lives (open interest, CVD, funding rate). With `tool` (a tool's name): that tool's whole manual, meaning the full description, every parameter and what each field of the reply means; the tool list carries each tool's first paragraph. *"Which tool gives me open interest?"* |
+| `help` | A guide to the server itself: every tool grouped by the question it answers, a working example call for each, the symbols, how to read the scales, the limits, and where to find data that has no tool of its own. With `tool` (a tool's name): that tool's whole manual, meaning the full description, every parameter and what each field of the reply means; the tool list carries each tool's first paragraph. *"Which tool gives me open interest?"* |
+
+### Alerts (Pro)
+
+MarketTrace keeps watching a standing alert after the chat closes. The agent writes the
+condition once; every enter or exit goes to the account's private journal and, if a channel
+is connected, to a signed webhook.
+
+| Tool | What it does |
+|---|---|
+| `list_event_types` | The 16 ready-made alert events, with whether each holds now for a coin. |
+| `list_metrics` | The metrics, venues and price kinds a condition of your own may use. |
+| `preview_rule` | Checks a draft alert without saving it: the rule in plain words and its state now per coin. |
+| `evaluate_rule` | Evaluates a saved or draft rule once, now, with every operand's value. |
+| `create_subscription` | A standing alert for 1 to 9 coins, on your own condition or a ready-made event. *"Tell me when BTC or ETH is down 2% in an hour and long liquidations pass $10 million."* |
+| `list_subscriptions` | Your alerts with their status and their state per coin. |
+| `update_subscription` | Changes, pauses or resumes an alert. |
+| `delete_subscription` | Ends an alert; its journal stays readable. |
+| `list_alerts` | The journal of enter and exit records, resumed from a cursor, or the delivery history. *"What fired since I last looked?"* |
+| `get_alert` | One journal record, or one delivery with every attempt. |
+| `manage_channels` | Connects, lists or removes signed webhook channels. |
+
+A condition is one check or a group of up to 8 (`all` / `any`, nested), each on a metric of the
+feed, for one venue or the aggregate, with an optional hold time. Missing or old data reads
+`unknown`, not false: a gap alone never fires an alert and never ends one. The limits are 50
+alerts and 3 webhook channels per account. Alerts describe what happened; they are not
+trading signals.
 
 **Data:** funding rates, open interest, cumulative volume delta (CVD), order-book depth, liquidations and liquidation cascades, OHLCV candles with per-candle delta, volume-profile levels, large aggressive orders, order-book wall events, stacked footprint imbalances.
 
@@ -46,12 +73,12 @@ depth, freshness); thin history answers with disclosed depth instead of
 made-up numbers; conditional outcomes go `history_silent` below the evidence
 floor; every response self-declares its age. Reports history, not predictions.
 
-**Free and Pro:** sign-in is free with an email, and 14 of the 17 tools work on a free
-account. [MarketTrace Pro](https://markettrace.ai/pro) adds three tools
-(`get_liquidations_history`, `get_liquidation_cascades`, `get_export_link`), the 7- and
-30-day liquidation map with its leverage layers and expected sides, the whole state
-archive (free: the last 31 days), up to three conditions at once in
-`get_conditional_outcomes`, a ready history check in `get_market_state`, and ten times
+**Free and Pro:** sign-in is free with an email, and 14 of the 28 tools work on a free
+account. [MarketTrace Pro](https://markettrace.ai/pro) adds three data tools
+(`get_liquidations_history`, `get_liquidation_cascades`, `get_export_link`), the eleven
+alert tools, the 7- and 30-day liquidation map with its leverage layers and expected
+sides, the whole state archive (free: the last 31 days), up to three conditions at once
+in `get_conditional_outcomes`, a ready history check in `get_market_state`, and ten times
 the rate limits. A free account that asks for a Pro feature gets the free part where
 there is one (the 24-hour map, the last 31 days of the archive) with a `pro` field, and a
 refusal otherwise; both name the price and carry an upgrade link tied to that account,
@@ -128,6 +155,7 @@ docker build -t markettrace-bridge . && docker run -i markettrace-bridge
 - *"How much got liquidated on ETH in the last hour — longs or shorts?"*
 - *"Where are the key volume levels on BTC — any untested POCs nearby?"*
 - *"Did a large resting order get absorbed on SOL in the last hour?"*
+- *"Watch my limit at 50,000: alert me when Bybit's mid is within 15 bps of it."* (Pro)
 
 ## Terms
 

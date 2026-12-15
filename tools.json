@@ -1,7 +1,252 @@
 {
-  "version": "1.18.0",
-  "generated_at": "2026-12-11T19:52:13Z",
+  "version": "1.19.0",
+  "generated_at": "2026-12-15T14:33:40Z",
   "tools": [
+    {
+      "name": "create_subscription",
+      "description": "Pro. Create a standing alert watched after the chat closes: custom (your condition in where) or catalog (an event_type), for 1 to 9 coins. Each enter or exit you select is a record in your private journal (list_alerts) and optionally a webhook. request_id makes a retry safe. Rule language: help tool=create_subscription.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "description": "A channel from manage_channels. Absent: the journal only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_type": {
+            "description": "Catalog: \"01\" to \"16\" (list_event_types).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "description": "No new alert after this UTC time: RFC3339, YYYY-MM-DD or epoch ms.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "description": "Your key for what this watches, e.g. \"order/B-417\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hold_s": {
+            "description": "Custom: seconds it must hold, 0 to 86400 (default 0); not with a crossing.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "custom (your condition in where) or catalog (a ready event_type).",
+            "type": "string"
+          },
+          "notify_close": {
+            "description": "true also records exits.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "on_create": {
+            "description": "next_entry (default) or include_current (also record a state that already holds).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "params": {
+            "additionalProperties": true,
+            "description": "Custom: named numbers the condition uses, e.g. {\"limit_price\": 50000}.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "repeat": {
+            "description": "per_episode (default) or once (ends after the first alert).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "description": "Your retry key, 1 to 128 chars: a repeat with the same body returns the first answer.",
+            "type": "string"
+          },
+          "scope": {
+            "additionalProperties": true,
+            "description": "Catalog: event-specific keys (scope_keys in list_event_types).",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "symbols": {
+            "description": "1 to 9 of BTC, ETH, SOL, BNB, XRP, DOGE, HYPE, ZEC, ENA.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "transitions": {
+            "description": "[\"enter\"] (default), [\"exit\"] or both.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "Catalog, pinned: the rule version to keep.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version_mode": {
+            "description": "Catalog: follow_catalog (default) or pinned (with version).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "where": {
+            "additionalProperties": true,
+            "description": "Custom: one predicate or {\"all\": [...]} / {\"any\": [...]} (help tool=create_subscription).",
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "symbols",
+          "request_id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Create an alert",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "delete_subscription",
+      "description": "Pro. End a subscription for good: no new alerts, deliveries not yet started are cancelled, its journal stays readable. Use it when the order it watched is filled or cancelled.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "subscription_id": {
+            "description": "The subscription's id (sub_…).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subscription_id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Delete an alert",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "evaluate_rule",
+      "description": "Pro. Evaluate once, now: a saved subscription_id or a draft. Per coin true, false or unknown, with each operand's value, unit, threshold, source time, age and the reason for a gap. A crossing or a hold in a draft is unknown. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "additionalProperties": true,
+            "description": "A draft as in preview_rule, evaluated without saving.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "subscription_id": {
+            "description": "A saved subscription (sub_…). Or give draft, not both.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Evaluate a rule now",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_alert",
+      "description": "Pro. One record: an event_id (ev_…) gives the journal record and its delivery; an alert_id (al_…) gives the delivery with every attempt and its records. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "An event_id (ev_…) or an alert_id (al_…).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "One alert record",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
     {
       "name": "get_big_trades",
       "description": "Large aggressive orders (\"big trades\") of one perpetual from the trade tape of Binance, Bybit, OKX and Hyperliquid: the fills of one taker order at one instant, summed into one trade with aggressor (buy or sell), venue, price and usd. min_usd at least 50000, default the asset's chart threshold (BTC and ETH 1000000). Window from/to, default the last hour, at most 12 h and from no older than 31 days. totals count every trade of the window per side; trades lists at most limit (default 50, max 150), the largest kept, in time order. Descriptive: a big trade is executed flow, not a signal. Read-only.",
@@ -5505,6 +5750,477 @@
       "annotations": {
         "title": "Help (tool guide)",
         "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_alerts",
+      "description": "Pro. Read what your alerts recorded. mode transitions (default): the journal of enter and exit records in write order, resumed from after_cursor. mode messages: the delivery history, newest first. Up to 200 a page (default 50). Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "Messages: next of the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after_cursor": {
+            "description": "Transitions: next_cursor of the last page. Absent: from the oldest kept.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "description": "Transitions: your key, e.g. \"order/B-417\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "From (included): RFC3339, YYYY-MM-DD or epoch ms.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "1 to 200 (default 50).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "transitions (default, the journal) or messages (deliveries).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Messages: e.g. delivered, failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subscription_id": {
+            "description": "Only this subscription.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "One coin.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "Until (excluded), same formats.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transition": {
+            "description": "Transitions: enter or exit.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Alert journal and deliveries",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_event_types",
+      "description": "Pro. The 16 ready-made alert events: what each watches, when it enters and exits, its rule version, an example message; with symbol, whether it holds now for that coin. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "description": "One coin: its state now is added to each event. Default: no state.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Alert events (catalog)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_metrics",
+      "description": "Pro. The metrics a custom alert condition may use: id, unit, scopes (aggregate or one venue), price kinds, window, step, oldest sample accepted. Anything not listed is refused. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "description": "One coin: its state now is added to each event. Default: no state.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Alert metrics (registry)",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_subscriptions",
+      "description": "Pro. Your alert subscriptions with status, rule, channel and last evaluation per coin; filter by id, status, kind, symbol, event_type or external_ref; pages of up to 200 (default 50). Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "The next of the last page, for the next one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_type": {
+            "description": "A catalog event, \"01\" to \"16\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "description": "Your own key, e.g. \"order/B-417\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "custom or catalog.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "1 to 200 (default 50).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "active, paused, expired, completed or deleted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subscription_id": {
+            "description": "One subscription by id.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "symbol": {
+            "description": "One coin.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Alert subscriptions",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "manage_channels",
+      "description": "Pro. Webhook channels. connect (url): MarketTrace sends a signed challenge to that https address now; the signing secret is shown once. list. remove (channel_id). Telegram is not available.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "connect, list or remove.",
+            "type": "string"
+          },
+          "channel_id": {
+            "description": "remove: the channel to remove.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "connect: webhook (the only kind available).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "description": "connect: your name for it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "connect: the receiver's https URL (a public address, port 443 or 1024 to 65535).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Webhook channels",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_rule",
+      "description": "Pro. Check a draft alert without saving it: the normalized rule, a plain-English description and its state now per coin. Nothing is written. Read-only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "additionalProperties": true,
+            "description": "The subscription as create_subscription takes it, without request_id: kind, symbols, and where (custom) or event_type (catalog), params, hold_s, repeat, on_create, transitions, channel_id, external_ref, expires_at.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Preview an alert",
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_subscription",
+      "description": "Pro. Change a subscription with the expected_revision you last read (a stale one is refused with current_revision): pause or resume, params (e.g. limit_price), condition, coins, channel, expiry. A changed condition or a resume applies on_create again.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "default": null,
+            "description": "A channel; null detaches it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "description": "The revision you last read; a stale one is refused.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expires_at": {
+            "default": null,
+            "description": "RFC3339, YYYY-MM-DD or epoch ms; null removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "description": "Your key for what this watches.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hold_s": {
+            "description": "Custom: seconds it must hold, 0 to 86400.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notify_close": {
+            "description": "true also records exits.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "on_create": {
+            "description": "next_entry or include_current.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "params": {
+            "additionalProperties": true,
+            "description": "Custom: new numbers, e.g. {\"limit_price\": 49000}.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "repeat": {
+            "description": "per_episode or once.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "active or paused.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subscription_id": {
+            "description": "The subscription to change.",
+            "type": "string"
+          },
+          "symbols": {
+            "description": "The full new list of coins.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "transitions": {
+            "description": "[\"enter\"], [\"exit\"] or both.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "Catalog, pinned: the rule version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version_mode": {
+            "description": "Catalog: follow_catalog or pinned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "where": {
+            "additionalProperties": true,
+            "description": "Custom: a new condition (the whole tree).",
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "subscription_id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Update an alert",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": false
       }
     }

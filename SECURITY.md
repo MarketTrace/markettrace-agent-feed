@@ -14,9 +14,15 @@ updated on remediation. There is no paid bug-bounty program.
   `/mcp` and the OAuth resource-server metadata).
 - The stdio front-door bridge in this repository (`mcp_server.py`).
 
-The feed is **read-only**: it serves public market data and cannot trade,
-move funds, or accept write operations. Authentication is OAuth (Stytch);
-the service never asks for exchange API keys or wallet credentials.
+The market-data tools are **read-only**. The alert tools (Pro) write only the
+signed-in account's own alerts and webhook channels. Nothing here can trade or
+move funds. Authentication is OAuth (Stytch); the service never asks for
+exchange API keys or wallet credentials.
+
+Alert webhooks are sent only to `https` addresses that answered a signed
+challenge, and each one carries an HMAC-SHA256 signature
+(`X-MarketTrace-Signature`) under a secret shown once, when the channel is
+connected.
 
 ## Out of scope
 

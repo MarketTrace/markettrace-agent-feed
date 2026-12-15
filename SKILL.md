@@ -52,9 +52,35 @@ Need a long series in a spreadsheet or notebook rather than in the reply? On
 Pro, `get_export_link` returns a 15-minute link to a CSV file of the state
 archive, candles or liquidations.
 
+## Alerts that outlive the chat (Pro)
+
+When the user wants to be told later ("tell me when…"), do not poll: save an
+alert and MarketTrace watches it.
+
+1. `list_event_types(symbol)` for the 16 ready-made events, or `list_metrics`
+   for what a condition of your own may use.
+2. `preview_rule` with the draft. Read its plain-English description back to the
+   user and look at the state now: `true` (it already holds), `false` or
+   `unknown` (data missing or old; a crossing or a hold time in a draft has no
+   history yet, so it is `unknown` too).
+3. `create_subscription` with a `request_id` of your own; a retry with the same
+   id and body never makes a second alert. The default records an entry only,
+   and nothing for a condition that already holds.
+4. Later, `list_alerts` from the cursor you kept: the journal is the source of
+   truth, in the order it was written. A webhook (`manage_channels`) only wakes
+   the agent.
+5. `update_subscription` changes, pauses or resumes; pass the `revision` you
+   last read as `expected_revision`. `delete_subscription` ends it for good.
+
+`unknown` is not `false`, and a move into it is never recorded as an exit. These
+tools change only the account's own alerts and webhook channels. Confirm the
+condition with the user before you save, change or delete one.
+
+## When unsure
+
 Unsure which tool answers a question? Call `help`: it returns every tool with a
-working example call, the limits, and where open interest, CVD and the funding
-rate live (they are fields of the tools above, not tools of their own).
+working example call, the limits, and where to find data that has no tool of
+its own.
 The tool list gives each tool's first paragraph; `help` with `tool` set to a
 tool's name returns its whole manual: every parameter, and what each field of
 the reply means.
