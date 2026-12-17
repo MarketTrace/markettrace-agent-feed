@@ -1,6 +1,6 @@
 {
-  "version": "1.19.0",
-  "generated_at": "2026-12-15T14:33:40Z",
+  "version": "1.19.1",
+  "generated_at": "2026-12-17T15:37:04Z",
   "tools": [
     {
       "name": "create_subscription",

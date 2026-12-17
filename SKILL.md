@@ -116,9 +116,12 @@ the reply means.
   independent samples. `n_matches` is raw; `n_effective` is after
   overlap-collapse and is what the statistics use. Judge confidence by
   `n_effective`.
-- **Depth bands beyond `visibility.visible_to_bps` are lower bounds**, not
-  measurements. Don't compare a bid band vs an ask band once either side has
-  outgrown its visible depth.
+- **Depth bands are the four exchanges' whole books, added up**, each book
+  around its own mid, every 30 s. A band past that side's
+  `visibility.<side>.complete_to_bps` is a lower bound, not a measurement:
+  don't compare bid with ask there. In `get_state_history` read that path
+  beside the band: most rows before 17 December 2026 hold only the part of
+  the books the live feeds showed, so the series steps up there.
 - **Truncated lists keep complete counts.** `get_big_trades` keeps the
   LARGEST trades and `get_footprint_events` the NEWEST events when a window
   holds more than `limit`; `totals` / `counts` always cover the whole window,
