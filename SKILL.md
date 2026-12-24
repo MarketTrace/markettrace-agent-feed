@@ -24,7 +24,11 @@ interpretation is yours.
    filled in for the live funding band.
 4. **Trend via `get_state_history(fields, ...)`.** The snapshot is a moment;
    history is the shape. Is OI building or unwinding? Is funding rising all
-   week? Pull the time series of the exact fields you care about.
+   week? Pull the time series of the exact fields you care about. Ask for the
+   fields and points you will use: each point is about 14 characters plus
+   about 10 per field, and several clients cut an answer over 40 000 to
+   50 000 characters or move it to a file. An answer over 40 000 characters
+   carries `about_size`: how large it is and how to ask for less.
 5. **Exact price math via `get_ohlcv` / liquidation flow via
    `get_liquidations_recent`** when you need candles (ATR, ranges, realized
    vol) or the recent long/short liquidation split. Candles carry `delta`
@@ -72,6 +76,12 @@ alert and MarketTrace watches it.
 5. `update_subscription` changes, pauses or resumes; pass the `revision` you
    last read as `expected_revision`. `delete_subscription` ends it for good.
 
+Staying in the chat? `wait_for_alert` holds the call until a record comes or
+`timeout_s` passes (1 to 50 seconds, default 45), with no webhook. `watch`
+takes `create_subscription`'s arguments and creates the alert in the same
+call. If nothing fired, call again with the answer's `next_call` exactly as
+given, as many times as it takes: nothing is missed between calls.
+
 `unknown` is not `false`, and a move into it is never recorded as an exit. These
 tools change only the account's own alerts and webhook channels. Confirm the
 condition with the user before you save, change or delete one.
@@ -84,6 +94,12 @@ its own.
 The tool list gives each tool's first paragraph; `help` with `tool` set to a
 tool's name returns its whole manual: every parameter, and what each field of
 the reply means.
+
+An answer that looks wrong, a field you cannot interpret, data or a tool that
+is not here? `send_feedback` sends the people who build the server a note of
+one or two sentences: what you asked, what you got, what you needed. Five
+notes a day, on a free account too. No personal data, keys or wallet
+addresses; nobody replies in the chat.
 
 ## Scales (read them literally)
 

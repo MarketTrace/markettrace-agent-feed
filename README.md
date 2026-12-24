@@ -27,7 +27,7 @@ Hyperliquid**:
 | `get_liquidations_recent` | Cross-exchange liquidation notional estimates for a window: USD, long/short split. |
 | `get_ohlcv` | Consolidated cross-exchange candles (5m…1d) with per-candle delta (taker buy − taker sell), for ATR, ranges, CVD and RV math. |
 | `get_conditional_outcomes` | Measured forward-return history after a stated condition — base rates instead of folklore. *"What happened historically after funding above the 90th percentile?"* |
-| `get_state_history` | Time series of any numeric state field from the 15-minute archive — the trend view behind the snapshot. |
+| `get_state_history` | Time series of any numeric state field from the 15-minute archive — the trend view behind the snapshot. An answer over 40 000 characters says so in `about_size`, with how to ask for less. |
 | `get_volume_profile` | Volume-profile levels per UTC day from the consolidated tape: POC, value area high/low, value-area width and its rank, a multi-day composite and naked POCs. *"Is price inside yesterday's value area?"* |
 | `get_big_trades` | Large aggressive orders (fills sharing venue, side and timestamp summed into one trade): per-side totals plus the biggest prints with venue, price and USD size. *"Were the whale market orders buying or selling?"* |
 | `get_footprint_events` | Order-book wall events from the 1-minute footprint: absorbed and pulled walls with peak, executed and closing size in USD, plus thin-book minutes. *"Were bid walls pulled before this drop?"* |
@@ -39,12 +39,14 @@ Hyperliquid**:
 | `get_liquidation_cascades` | Recorded liquidation cascades and what each did to the order book near the price: how far it fell, whether it held, minutes to recover; one cascade minute by minute by its id (Pro). *"How deep did the last BTC cascade take the book?"* |
 | `get_export_link` | A link, valid for 15 minutes, to a CSV file of MarketTrace's own archives: the 15-minute market state, consolidated candles or individual liquidations (Pro). |
 | `help` | A guide to the server itself: every tool grouped by the question it answers, a working example call for each, the symbols, how to read the scales, the limits, and where to find data that has no tool of its own. With `tool` (a tool's name): that tool's whole manual, meaning the full description, every parameter and what each field of the reply means; the tool list carries each tool's first paragraph. *"Which tool gives me open interest?"* |
+| `send_feedback` | A note from the agent to the people who build the server: an answer that looks wrong, a field it could not interpret, data or a tool it needed and did not find. One or two sentences; 5 notes a day, on a free account too. |
 
 ### Alerts (Pro)
 
 MarketTrace keeps watching a standing alert after the chat closes. The agent writes the
 condition once; every enter or exit goes to the account's private journal and, if a channel
-is connected, to a signed webhook.
+is connected, to a signed webhook. An agent that stays in the chat can wait for the alert
+there with `wait_for_alert`.
 
 | Tool | What it does |
 |---|---|
@@ -59,6 +61,7 @@ is connected, to a signed webhook.
 | `list_alerts` | The journal of enter and exit records, resumed from a cursor, or the delivery history. *"What fired since I last looked?"* |
 | `get_alert` | One journal record, or one delivery with every attempt. |
 | `manage_channels` | Connects, lists or removes signed webhook channels. |
+| `wait_for_alert` | Waits inside the chat for an alert to fire, with no webhook: the call is held for up to 50 seconds, and the agent repeats it with the answer's `next_call` until a record comes. `watch` creates the alert in the same call. *"Stay here and tell me the moment BTC is down 2% in an hour."* |
 
 A condition is one check or a group of up to 8 (`all` / `any`, nested), each on a metric of the
 feed, for one venue or the aggregate, with an optional hold time. Missing or old data reads
@@ -73,9 +76,9 @@ depth, freshness); thin history answers with disclosed depth instead of
 made-up numbers; conditional outcomes go `history_silent` below the evidence
 floor; every response self-declares its age. Reports history, not predictions.
 
-**Free and Pro:** sign-in is free with an email, and 14 of the 28 tools work on a free
+**Free and Pro:** sign-in is free with an email, and 15 of the 30 tools work on a free
 account. [MarketTrace Pro](https://markettrace.ai/pro) adds three data tools
-(`get_liquidations_history`, `get_liquidation_cascades`, `get_export_link`), the eleven
+(`get_liquidations_history`, `get_liquidation_cascades`, `get_export_link`), the twelve
 alert tools, the 7- and 30-day liquidation map with its leverage layers and expected
 sides, the whole state archive (free: the last 31 days), up to three conditions at once
 in `get_conditional_outcomes`, a ready history check in `get_market_state`, and ten times
@@ -156,6 +159,7 @@ docker build -t markettrace-bridge . && docker run -i markettrace-bridge
 - *"Where are the key volume levels on BTC — any untested POCs nearby?"*
 - *"Did a large resting order get absorbed on SOL in the last hour?"*
 - *"Watch my limit at 50,000: alert me when Bybit's mid is within 15 bps of it."* (Pro)
+- *"Wait in this chat until ETH long liquidations pass $5 million in an hour, then tell me."* (Pro)
 
 ## Terms
 

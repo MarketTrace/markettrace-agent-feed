@@ -15,8 +15,9 @@ updated on remediation. There is no paid bug-bounty program.
 - The stdio front-door bridge in this repository (`mcp_server.py`).
 
 The market-data tools are **read-only**. The alert tools (Pro) write only the
-signed-in account's own alerts and webhook channels. Nothing here can trade or
-move funds. Authentication is OAuth (Stytch); the service never asks for
+signed-in account's own alerts and webhook channels. `send_feedback` stores a
+short note from the agent with the account's identifier. Nothing here can trade
+or move funds. Authentication is OAuth (Stytch); the service never asks for
 exchange API keys or wallet credentials.
 
 Alert webhooks are sent only to `https` addresses that answered a signed

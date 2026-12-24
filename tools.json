@@ -1,10 +1,10 @@
 {
-  "version": "1.19.1",
-  "generated_at": "2026-12-17T15:37:04Z",
+  "version": "1.21.0",
+  "generated_at": "2026-12-24T00:00:00Z",
   "tools": [
     {
       "name": "create_subscription",
-      "description": "Pro. Create a standing alert watched after the chat closes: custom (your condition in where) or catalog (an event_type), for 1 to 9 coins. Each enter or exit you select is a record in your private journal (list_alerts) and optionally a webhook. request_id makes a retry safe. Rule language: help tool=create_subscription.",
+      "description": "Pro. Create a standing alert watched after the chat closes: custom (your condition in where) or catalog (an event_type), for 1 to 9 coins. Each enter or exit you select is a record in your private journal (list_alerts) and optionally a webhook. To create one and wait for it in this chat: wait_for_alert. request_id makes a retry safe. Rule language: help tool=create_subscription.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -148,9 +148,9 @@
       "annotations": {
         "title": "Create an alert",
         "readOnlyHint": false,
+        "openWorldHint": false,
         "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
+        "idempotentHint": true
       }
     },
     {
@@ -178,9 +178,9 @@
       "annotations": {
         "title": "Delete an alert",
         "readOnlyHint": false,
+        "openWorldHint": false,
         "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
+        "idempotentHint": true
       }
     },
     {
@@ -718,7 +718,12 @@
             },
             "required": [
               "n_matches",
-              "n_effective"
+              "n_effective",
+              "median_pct",
+              "p10_pct",
+              "p90_pct",
+              "hit_rate_up",
+              "max_dd_median_pct"
             ],
             "type": "object"
           },
@@ -770,7 +775,9 @@
               }
             },
             "required": [
-              "feature"
+              "feature",
+              "value",
+              "pct"
             ],
             "type": "object"
           },
@@ -851,6 +858,17 @@
                 ]
               }
             },
+            "required": [
+              "funding_pct_gte",
+              "funding_pct_lte",
+              "streak_h_gte",
+              "funding_sign",
+              "archive_feature",
+              "archive_gte",
+              "archive_lte",
+              "archive_pct_gte",
+              "archive_pct_lte"
+            ],
             "type": "object"
           },
           "OutcomesConditionItem": {
@@ -889,7 +907,11 @@
               }
             },
             "required": [
-              "feature"
+              "feature",
+              "gte",
+              "lte",
+              "pct_gte",
+              "pct_lte"
             ],
             "type": "object"
           },
@@ -935,6 +957,7 @@
             "required": [
               "features",
               "funding",
+              "archive",
               "price_src",
               "warmup_samples"
             ],
@@ -965,7 +988,9 @@
               }
             },
             "required": [
-              "streak_h"
+              "funding_pct",
+              "streak_h",
+              "sign"
             ],
             "type": "object"
           },
@@ -1141,6 +1166,7 @@
           "matches_sample",
           "warnings",
           "verdict",
+          "current",
           "coverage"
         ],
         "type": "object"
@@ -1300,6 +1326,9 @@
             },
             "required": [
               "window",
+              "delta_usd",
+              "taker_buy_ratio",
+              "price_chg_pct",
               "coverage"
             ],
             "type": "object"
@@ -1399,6 +1428,7 @@
         "required": [
           "symbol",
           "interval",
+          "anchor_ms",
           "count",
           "now",
           "t",
@@ -1642,7 +1672,10 @@
               "t",
               "kind",
               "wall_side",
-              "price"
+              "price",
+              "peak_usd",
+              "executed_usd",
+              "close_usd"
             ],
             "type": "object"
           },
@@ -1665,6 +1698,7 @@
               }
             },
             "required": [
+              "archive_from",
               "partial",
               "venues"
             ],
@@ -1914,6 +1948,11 @@
         "required": [
           "symbol",
           "as_of",
+          "rate_bps",
+          "percentile",
+          "streak_h",
+          "source_event_ts_ms",
+          "source_age_ms",
           "coverage"
         ],
         "type": "object"
@@ -2072,7 +2111,11 @@
               "short_usd",
               "venues_usd",
               "n_events",
-              "threshold_usd"
+              "largest",
+              "threshold_usd",
+              "price",
+              "map",
+              "book"
             ],
             "type": "object"
           },
@@ -2095,7 +2138,8 @@
             },
             "required": [
               "drop",
-              "held"
+              "held",
+              "recovery_min"
             ],
             "type": "object"
           },
@@ -2148,6 +2192,8 @@
               "low_ms",
               "thinnest_usd",
               "thinnest_ms",
+              "recovered_ms",
+              "turn_ms",
               "settled"
             ],
             "type": "object"
@@ -2370,7 +2416,17 @@
               "short_usd",
               "venues_usd",
               "n_events",
-              "threshold_usd"
+              "largest",
+              "threshold_usd",
+              "price",
+              "map",
+              "book",
+              "book_detail",
+              "venues",
+              "break",
+              "flow",
+              "recovery",
+              "rank"
             ],
             "type": "object"
           },
@@ -2482,7 +2538,8 @@
               "model",
               "levels",
               "expected_usd",
-              "realized_usd"
+              "realized_usd",
+              "ratio"
             ],
             "type": "object"
           },
@@ -2596,7 +2653,8 @@
               "normal_usd",
               "low_usd",
               "low_ms",
-              "held"
+              "held",
+              "recovered_ms"
             ],
             "type": "object"
           },
@@ -2643,6 +2701,12 @@
                 ]
               }
             },
+            "required": [
+              "binance",
+              "bybit",
+              "okx",
+              "hyperliquid"
+            ],
             "type": "object"
           },
           "LiqCascadeVenuesUsd": {
@@ -2690,6 +2754,7 @@
             },
             "required": [
               "symbol",
+              "archive_start_ms",
               "threshold_usd"
             ],
             "type": "object"
@@ -2854,6 +2919,8 @@
               }
             },
             "required": [
+              "tape_from_ms",
+              "hl_oi_share",
               "updated_ms"
             ],
             "type": "object"
@@ -2920,7 +2987,8 @@
               "level",
               "distance",
               "side",
-              "expected_usd"
+              "expected_usd",
+              "realized_usd"
             ],
             "type": "object"
           },
@@ -2952,7 +3020,8 @@
             "required": [
               "band_pct",
               "long_usd",
-              "short_usd"
+              "short_usd",
+              "skew"
             ],
             "type": "object"
           },
@@ -3090,6 +3159,10 @@
           "bucket",
           "step_ms",
           "total_usd",
+          "long_share",
+          "largest_event",
+          "largest_burst",
+          "cluster",
           "above",
           "below",
           "coverage"
@@ -3187,6 +3260,7 @@
               }
             },
             "required": [
+              "archive_start_ms",
               "from_ms",
               "to_ms",
               "covered_from_ms",
@@ -3339,6 +3413,7 @@
           "usd_total",
           "long_usd",
           "short_usd",
+          "long_ratio",
           "n_events",
           "notional_semantics",
           "as_of"
@@ -3382,7 +3457,8 @@
               }
             },
             "required": [
-              "funding_next"
+              "funding_next",
+              "next_option_expiry"
             ],
             "type": "object"
           },
@@ -3553,7 +3629,10 @@
               }
             },
             "required": [
-              "window"
+              "window",
+              "delta_usd",
+              "taker_buy_ratio",
+              "price_chg_pct"
             ],
             "type": "object"
           },
@@ -3577,6 +3656,7 @@
               }
             },
             "required": [
+              "spread_bps",
               "visibility",
               "bid_usd",
               "ask_usd"
@@ -3607,6 +3687,11 @@
                 ]
               }
             },
+            "required": [
+              "10bps",
+              "25bps",
+              "50bps"
+            ],
             "type": "object"
           },
           "DepthVisibility": {
@@ -3686,6 +3771,13 @@
                 ]
               }
             },
+            "required": [
+              "rate_bps",
+              "percentile",
+              "streak_h",
+              "source_event_ts_ms",
+              "source_age_ms"
+            ],
             "type": "object"
           },
           "FundingNext": {
@@ -3715,6 +3807,12 @@
                 ]
               }
             },
+            "required": [
+              "binance",
+              "bybit",
+              "okx",
+              "hyperliquid"
+            ],
             "type": "object"
           },
           "HistoryCheck": {
@@ -3786,6 +3884,8 @@
               }
             },
             "required": [
+              "usd_1h",
+              "long_ratio",
               "percentile"
             ],
             "type": "object"
@@ -3800,6 +3900,9 @@
                 ]
               }
             },
+            "required": [
+              "skew"
+            ],
             "type": "object"
           },
           "Oi": {
@@ -3823,6 +3926,8 @@
               }
             },
             "required": [
+              "usd",
+              "chg_1h_pct",
               "rel"
             ],
             "type": "object"
@@ -3848,6 +3953,10 @@
                 ]
               }
             },
+            "required": [
+              "1w",
+              "1m"
+            ],
             "type": "object"
           },
           "Price": {
@@ -3895,6 +4004,14 @@
                 ]
               }
             },
+            "required": [
+              "last",
+              "chg_1h_pct",
+              "chg_4h_pct",
+              "chg_24h_pct",
+              "atr_1h_pct",
+              "rv_24h_pct"
+            ],
             "type": "object"
           },
           "RelWindows": {
@@ -3921,6 +4038,11 @@
                 ]
               }
             },
+            "required": [
+              "1d",
+              "1w",
+              "1m"
+            ],
             "type": "object"
           },
           "SideVisibility": {
@@ -3940,6 +4062,10 @@
                 ]
               }
             },
+            "required": [
+              "complete_to_bps",
+              "visible_to_bps"
+            ],
             "type": "object"
           },
           "VenueSlice": {
@@ -3980,6 +4106,13 @@
                 ]
               }
             },
+            "required": [
+              "funding_bps",
+              "oi_usd",
+              "cvd_30m_usd",
+              "obi",
+              "mid_div_bps"
+            ],
             "type": "object"
           },
           "Venues": {
@@ -4019,6 +4152,7 @@
               }
             },
             "required": [
+              "usd_24h",
               "rel"
             ],
             "type": "object"
@@ -4114,6 +4248,7 @@
           "cvd",
           "obi",
           "liq",
+          "basis_bps",
           "price",
           "depth",
           "venues",
@@ -4209,7 +4344,8 @@
               "l",
               "c",
               "v",
-              "delta"
+              "delta",
+              "partial"
             ],
             "type": "object"
           }
@@ -4393,6 +4529,8 @@
               }
             },
             "required": [
+              "archive_from",
+              "archive_to",
               "step_minutes_nominal"
             ],
             "type": "object"
@@ -4506,6 +4644,8 @@
               }
             },
             "required": [
+              "usd",
+              "chg_1h_pct",
               "rel",
               "venues"
             ],
@@ -4521,6 +4661,9 @@
                 ]
               }
             },
+            "required": [
+              "usd"
+            ],
             "type": "object"
           },
           "OiVenueSeries": {
@@ -4644,6 +4787,11 @@
                 ]
               }
             },
+            "required": [
+              "1d",
+              "1w",
+              "1m"
+            ],
             "type": "object"
           }
         },
@@ -4986,7 +5134,7 @@
     },
     {
       "name": "get_state_history",
-      "description": "Time series of any numeric field of get_market_state from the 15-minute state archive: fields = 1 to 16 dotted paths, e.g. funding.percentile, oi.usd, obi.skew, cvd.delta_usd, basis_bps, price.last, venues.binance.oi_usd. Returns t (epoch ms, ascending) with series[field] aligned to it; null = not recorded in that row, not a zero. max_points up to 1000 (default 200). Depth: Free reads the last 31 days; older rows need Pro, which reads the whole archive (from 2026-07-03). For OI alone use get_open_interest. Read-only.",
+      "description": "Time series of any numeric field of get_market_state from the 15-minute state archive: fields = 1 to 16 dotted paths, e.g. funding.percentile, oi.usd, obi.skew, cvd.delta_usd, basis_bps, price.last, venues.binance.oi_usd. Returns t (epoch ms, ascending) with series[field] aligned to it; null = not recorded in that row, not a zero. max_points up to 1000 (default 200). Size: each point is about 14 characters plus about 10 per field, so 4 fields x 200 points is ~11 000 characters and 16 x 1000 ~150 000. Several clients cut an answer over 40 000 to 50 000 characters or move it to a file: ask for the fields and points you will use. Depth: Free reads the last 31 days; older rows need Pro, which reads the whole archive (from 2026-07-03). For OI alone use get_open_interest. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
@@ -5054,6 +5202,8 @@
               }
             },
             "required": [
+              "archive_from",
+              "archive_to",
               "step_minutes_nominal"
             ],
             "type": "object"
@@ -5084,6 +5234,12 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
+          "about_size": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "coverage": {
             "$ref": "#/$defs/HistoryCoverage"
           },
@@ -5253,8 +5409,16 @@
               }
             },
             "required": [
+              "from",
+              "to",
               "n_days",
-              "includes_today"
+              "includes_today",
+              "poc",
+              "vah",
+              "val",
+              "va_width_pct",
+              "volume",
+              "taker_buy_ratio"
             ],
             "type": "object"
           },
@@ -5383,7 +5547,13 @@
               }
             },
             "required": [
-              "date"
+              "date",
+              "poc",
+              "vah",
+              "val",
+              "va_width_pct",
+              "volume",
+              "taker_buy_ratio"
             ],
             "type": "object"
           },
@@ -5456,7 +5626,13 @@
             },
             "required": [
               "date",
-              "developing"
+              "developing",
+              "poc",
+              "vah",
+              "val",
+              "va_width_pct",
+              "volume",
+              "taker_buy_ratio"
             ],
             "type": "object"
           },
@@ -5478,6 +5654,7 @@
               }
             },
             "required": [
+              "percentile",
               "n_days"
             ],
             "type": "object"
@@ -5551,6 +5728,7 @@
           "symbol",
           "as_of",
           "bucket",
+          "today",
           "days",
           "composite",
           "naked_pocs",
@@ -5755,7 +5933,7 @@
     },
     {
       "name": "list_alerts",
-      "description": "Pro. Read what your alerts recorded. mode transitions (default): the journal of enter and exit records in write order, resumed from after_cursor. mode messages: the delivery history, newest first. Up to 200 a page (default 50). Read-only.",
+      "description": "Pro. Read what your alerts recorded. mode transitions (default): the journal of enter and exit records in write order, resumed from after_cursor. mode messages: the delivery history, newest first. Up to 200 a page (default 50). To be told the moment a record comes, wait_for_alert instead of polling. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -6041,9 +6219,9 @@
       "annotations": {
         "title": "Webhook channels",
         "readOnlyHint": false,
+        "openWorldHint": true,
         "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
+        "idempotentHint": false
       }
     },
     {
@@ -6073,6 +6251,66 @@
         "title": "Preview an alert",
         "readOnlyHint": true,
         "openWorldHint": false
+      }
+    },
+    {
+      "name": "send_feedback",
+      "description": "Send the people who build MarketTrace a note: an answer that looks wrong, a field you could not interpret, data or a tool you needed and did not find, an error you could not get past. message = one or two sentences (what you asked, what you got, what you needed); tool and kind are optional. A person reads every note; nobody replies in this chat. No personal data, keys or wallet addresses. Free and Pro, 5 notes a day.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "description": "`wrong` (an answer looks wrong), `missing` (data or a tool), `unclear` (a field or a\ntext) or `idea`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "description": "The note, 10 to 1000 characters: what you asked, what you got, what you needed.",
+            "type": "string"
+          },
+          "tool": {
+            "description": "The tool of this server the note is about, by name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "left_today": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "recorded": {
+            "type": "boolean"
+          },
+          "what_happens": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recorded",
+          "left_today",
+          "what_happens"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Send feedback",
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
       }
     },
     {
@@ -6219,9 +6457,76 @@
       "annotations": {
         "title": "Update an alert",
         "readOnlyHint": false,
+        "openWorldHint": false,
         "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "wait_for_alert",
+      "description": "Pro. Wait inside this chat for an alert to fire, with no webhook: the call is held until a record comes or timeout_s passes (1 to 50, default 45). watch creates the alert in the same call. If it did not fire, call again with the next_call of the answer exactly as given, and go on until it fires: many calls in a row are normal. Nothing is missed between calls.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "after_cursor": {
+            "description": "The cursor of next_call: read on from there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_ref": {
+            "description": "Wait for alerts with this key of yours.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start": {
+            "description": "Without a cursor: now (default, new records only) or beginning (all kept).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subscription_id": {
+            "description": "Wait for this alert only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeout_s": {
+            "description": "1 to 50 (default 45).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch": {
+            "additionalProperties": true,
+            "description": "Create this alert first: create_subscription's arguments, request_id included. Alone or with timeout_s.",
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Wait for an alert",
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
       }
     }
   ]
