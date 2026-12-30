@@ -32,7 +32,7 @@ Hyperliquid**:
 | `get_big_trades` | Large aggressive orders (fills sharing venue, side and timestamp summed into one trade): per-side totals plus the biggest prints with venue, price and USD size. *"Were the whale market orders buying or selling?"* |
 | `get_footprint_events` | Order-book wall events from the 1-minute footprint: absorbed and pulled walls with peak, executed and closing size in USD, plus thin-book minutes. *"Were bid walls pulled before this drop?"* |
 | `get_stacked_imbalances` | Stacked footprint imbalances from the consolidated tape: diagonal buy and sell runs per candle (1m…1h) with price band and USD size. *"Where did aggressive buyers stack up on BTC this morning?"* |
-| `get_open_interest` | Cross-venue open interest with its 1h change in coins, the per-venue split and its 15-minute history. |
+| `get_open_interest` | Cross-venue open interest, every contract counted once, with its 1h change in coins, the per-venue split and its 15-minute history. |
 | `get_cvd` | Cumulative volume delta per candle with its running sum and approximate USD, from the same tape as `get_ohlcv`. |
 | `get_liquidation_map` | Expected liquidation levels near the price with what was realized at each: 24h free; 7d and 30d, the leverage layers (10x, 25x, 50x, 100x) and the expected long and short sides with Pro. |
 | `get_liquidations_history` | Long and short liquidations per time bucket over up to 31 days of the liquidation archive (Pro). |

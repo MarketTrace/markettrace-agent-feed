@@ -1,6 +1,6 @@
 {
-  "version": "1.21.0",
-  "generated_at": "2026-12-24T00:00:00Z",
+  "version": "1.21.1",
+  "generated_at": "2026-12-30T00:00:00Z",
   "tools": [
     {
       "name": "create_subscription",
@@ -4386,7 +4386,7 @@
     },
     {
       "name": "get_open_interest",
-      "description": "Open interest (OI) for a perpetual-futures symbol, aggregated across Binance, Bybit, OKX and Hyperliquid: the total in USD, its 1h change counted in coins (%) and the split per venue; the snapshot is ~30 s fresh. Add from (RFC3339, YYYY-MM-DD or epoch ms) for its history from the 15-minute state archive: Free reads the last 31 days, Pro the whole archive (from 2026-07-03); to, max_points (default 200) and by_venue (one series per venue) need from. oi.rel.* are multiples of the trailing median (1.4 = 140%). OI counts open contracts, not their direction. Read-only.",
+      "description": "Open interest (OI) for a perpetual-futures symbol, aggregated across Binance, Bybit, OKX and Hyperliquid: the total in USD, its 1h change counted in coins (%) and the split per venue; the snapshot is ~30 s fresh. Every contract is counted once: Bybit and Hyperliquid publish both sides of it, so their figures are halved, and the total is lower than the four added as published. Add from (RFC3339, YYYY-MM-DD or epoch ms) for its history from the 15-minute state archive: Free reads the last 31 days, Pro the whole archive (from 2026-07-03); to, max_points (default 200) and by_venue (one series per venue) need from. oi.rel.* are multiples of the trailing median (1.4 = 140%). OI counts open contracts, not their direction. Read-only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
