@@ -90,11 +90,11 @@ for the assistant to pass on.
 ## Connect
 
 **Claude (web/desktop):** Settings → Connectors → *Add custom connector* →
-`https://api.markettrace.ai/mcp` → authorize (email magic link).
+`https://api.markettrace.ai/mcp` → authorize (a 6-digit code by email).
 
-Every client signs in the same way: it opens a browser, you enter your
-email, and a sign-in link arrives. Open it on the same device and in the
-same browser where you started.
+Every client signs in the same way: it opens a browser, you type your
+email, and we send a 6-digit code. Read it on any device and type it on
+that page.
 
 **Claude Code** (adding the server does not sign you in, so run both):
 

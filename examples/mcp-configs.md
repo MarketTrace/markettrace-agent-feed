@@ -7,7 +7,7 @@ fallback for clients that cannot do either OAuth or remote MCP.
 ## Claude (web / desktop)
 
 Settings → Connectors → **Add custom connector** →
-`https://api.markettrace.ai/mcp` → authorize when prompted (email magic link).
+`https://api.markettrace.ai/mcp` → authorize when prompted (a 6-digit code by email).
 
 ## Claude Code
 
